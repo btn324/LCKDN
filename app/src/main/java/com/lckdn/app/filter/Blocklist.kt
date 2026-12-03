@@ -156,6 +156,8 @@ object Blocklist {
         "title", "competition", "constitution", "institute", "latitude", "appetite", "nudge",
         // Hungarian everyday words that contain a blocked fragment
         "faszen", "faszenet", "dugasz", "dugaszol", "dugaszt",
+        // "elfelejtettem" = "I forgot" (contains "tette", which is explicit in Italian)
+        "felejtette",
         // English words containing sex / cock / anal / strip / nude / dick / slut / clit / basz / kefir
         "sextet", "sexton", "susse", "cockroach", "cockatoo", "cockney", "hitchcock", "woodcock",
         "kanal", "analiz", "analitik", "analfabet", "analys", "cocker", "babcock", "thorny", "petits", "strip mall", "stripe",
