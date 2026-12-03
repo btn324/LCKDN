@@ -433,6 +433,12 @@ class GuardAccessibilityService : AccessibilityService() {
         }
         val pkg = event.packageName?.toString() ?: return
 
+        // Taps are only interesting inside the system UI (Control Center); ignore them elsewhere.
+        if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+            if (pkg == SYSTEM_UI) handleSystemUiClick(event)
+            return
+        }
+
         // Another app came to the front: take the tab cover down.
         val covered = cover?.coveredPackage
         if (covered != null && event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
@@ -456,6 +462,11 @@ class GuardAccessibilityService : AccessibilityService() {
             return
         }
         if (pkg == SYSTEM_UI) {
+            coverEditFast()
+            if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && isEditScreen(event)) {
+                closeShade()
+                return
+            }
             checkShadeTiles()
             checkNotificationShade()
             return
@@ -1048,6 +1059,62 @@ class GuardAccessibilityService : AccessibilityService() {
         return true
     }
 
+    /** Where the Edit button was last seen, so it can be covered the instant the panel opens. */
+    private var lastEditBounds: Rect? = null
+
+    /** Cover the remembered Edit position straight away, before any slow tree search finishes. */
+    private fun coverEditFast() {
+        val b = lastEditBounds ?: return
+        val c = editCover ?: return
+        if (rootInActiveWindow?.packageName?.toString() == SYSTEM_UI) {
+            c.show(SYSTEM_UI, b, 0xFF000000.toInt(), solid = true)
+        } else if (c.coveredPackage == SYSTEM_UI) {
+            c.hide()
+        }
+    }
+
+    /** The Control Center's tile-editing screen, recognised by its window class name. */
+    private fun isEditScreen(event: AccessibilityEvent): Boolean {
+        val name = event.className?.toString()?.lowercase() ?: return false
+        return listOf("customiz", "qsedit", "tileedit", "editmode", "edit_mode", "tilecustom")
+            .any { name.contains(it) }
+    }
+
+    /** Closes the Control Center / shade at once. */
+    private fun closeShade() {
+        performGlobalAction(GLOBAL_ACTION_BACK)
+        performGlobalAction(GLOBAL_ACTION_HOME)
+        val now = SystemClock.uptimeMillis()
+        if (now - lastShadeToast > 3_000) {
+            lastShadeToast = now
+            toast(getString(R.string.tamper_blocked))
+        }
+    }
+
+    /**
+     * A tap inside the system UI. If it landed on "Edit" or on a battery-saver control, the panel
+     * is closed immediately and any battery saver is switched back off. This reacts to the tap
+     * itself, so even a perfectly timed tap that beats the black bar gets undone within a moment.
+     */
+    private fun handleSystemUiClick(event: AccessibilityEvent) {
+        val src = event.source
+        val label = buildString {
+            append(src?.text ?: "").append(' ')
+            append(src?.contentDescription ?: "").append(' ')
+            append(event.contentDescription ?: "").append(' ')
+            event.text?.forEach { append(it).append(' ') }
+        }.lowercase()
+        val edit = Regex("\\bedit\\b").containsMatchIn(label) || label.contains("szerkeszt")
+        val saver = POWER_SAVE_TERMS.any { label.contains(it) }
+        if (edit || saver) {
+            closeShade()
+            if (saver) {
+                handler.postDelayed({ revertPowerSave() }, 300)
+                handler.postDelayed({ revertPowerSave() }, 1_500)
+            }
+        }
+    }
+
     /**
      * Covers the Control Center's "Edit" button with a solid black bar, so tiles (such as the
      * battery-saver ones) can't be added back or rearranged while locked in.
@@ -1073,6 +1140,7 @@ class GuardAccessibilityService : AccessibilityService() {
                 }
                 val bounds = Rect()
                 target.getBoundsInScreen(bounds)
+                lastEditBounds = Rect(bounds)
                 c.show(SYSTEM_UI, bounds, 0xFF000000.toInt(), solid = true)
                 return
             }
