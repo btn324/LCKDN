@@ -1104,7 +1104,18 @@ class GuardAccessibilityService : AccessibilityService() {
             append(event.contentDescription ?: "").append(' ')
             event.text?.forEach { append(it).append(' ') }
         }.lowercase()
-        val edit = Regex("\\bedit\\b").containsMatchIn(label) || label.contains("szerkeszt")
+        // Also match by position: a tap whose view sits on the remembered Edit button counts as
+        // Edit even when the tapped view has no usable label.
+        val atEdit = try {
+            val known = lastEditBounds
+            val r = Rect()
+            src?.getBoundsInScreen(r)
+            known != null && !r.isEmpty && Rect.intersects(known, r) &&
+                r.height() < resources.displayMetrics.heightPixels / 4
+        } catch (_: Exception) {
+            false
+        }
+        val edit = Regex("\\bedit\\b").containsMatchIn(label) || label.contains("szerkeszt") || atEdit
         val saver = POWER_SAVE_TERMS.any { label.contains(it) }
         if (edit || saver) {
             closeShade()
