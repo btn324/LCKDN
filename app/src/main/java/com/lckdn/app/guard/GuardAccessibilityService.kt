@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.database.ContentObserver
 import android.net.Uri
 import android.graphics.Rect
 import android.os.Bundle
@@ -319,8 +320,36 @@ class GuardAccessibilityService : AccessibilityService() {
             } catch (_: Exception) {
             }
         }
+        try {
+            Settings.Secure.putInt(contentResolver, "pc_security_center_super_power_mode_enter_local", 0)
+        } catch (_: Exception) {
+        }
         performGlobalAction(GLOBAL_ACTION_HOME)
         toast(getString(R.string.tamper_blocked))
+    }
+
+    /**
+     * Watches the system settings Xiaomi / Android flip when battery saver or Ultra battery saver
+     * is switched on, and the Quick Settings tile list. Reacts the instant they change, instead
+     * of waiting for the next watchdog tick, so there is no timing window to slip through.
+     */
+    private val powerObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) {
+            revertPowerSave()
+            scrubPowerTiles()
+        }
+    }
+
+    private fun registerPowerObservers() {
+        try {
+            val cr = contentResolver
+            cr.registerContentObserver(Settings.System.getUriFor("power_supersave_mode_open"), false, powerObserver)
+            cr.registerContentObserver(Settings.System.getUriFor("superpower_switching_state"), false, powerObserver)
+            cr.registerContentObserver(Settings.Secure.getUriFor("pc_security_center_super_power_mode_enter_local"), false, powerObserver)
+            cr.registerContentObserver(Settings.Global.getUriFor("low_power"), false, powerObserver)
+            cr.registerContentObserver(Settings.Secure.getUriFor("sysui_qs_tiles"), false, powerObserver)
+        } catch (_: Exception) {
+        }
     }
 
     /**
@@ -365,6 +394,7 @@ class GuardAccessibilityService : AccessibilityService() {
             registerReceiver(powerSaveReceiver, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED))
         } catch (_: Exception) {
         }
+        registerPowerObservers()
         scanBrowsers()
         handler.removeCallbacks(watchdog)
         handler.post(watchdog)
@@ -374,6 +404,10 @@ class GuardAccessibilityService : AccessibilityService() {
         handler.removeCallbacks(watchdog)
         try {
             unregisterReceiver(powerSaveReceiver)
+        } catch (_: Exception) {
+        }
+        try {
+            contentResolver.unregisterContentObserver(powerObserver)
         } catch (_: Exception) {
         }
         cover?.hide()
