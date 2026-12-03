@@ -462,6 +462,17 @@ class GuardAccessibilityService : AccessibilityService() {
             return
         }
         if (pkg == SYSTEM_UI) {
+            if (editScreenShowing()) {
+                // HOME first so the screen is gone as fast as possible, then BACK.
+                performGlobalAction(GLOBAL_ACTION_HOME)
+                performGlobalAction(GLOBAL_ACTION_BACK)
+                val t = SystemClock.uptimeMillis()
+                if (t - lastShadeToast > 3_000) {
+                    lastShadeToast = t
+                    toast(getString(R.string.tamper_blocked))
+                }
+                return
+            }
             coverEditFast()
             if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && isEditScreen(event)) {
                 closeShade()
@@ -1070,6 +1081,27 @@ class GuardAccessibilityService : AccessibilityService() {
             c.show(SYSTEM_UI, b, 0xFF000000.toInt(), solid = true)
         } else if (c.coveredPackage == SYSTEM_UI) {
             c.hide()
+        }
+    }
+
+    /** Text that only appears on the Control Center's "Edit and sort" screen. */
+    private val EDIT_SCREEN_TEXTS = listOf(
+        "edit and sort", "icon labels in control center", "system toggles"
+    )
+
+    /**
+     * True if the Control Center's edit screen is showing, judged by its on-screen text.
+     * Sends you home at once, before anything on it can be tapped.
+     */
+    private fun editScreenShowing(): Boolean {
+        return try {
+            val root = rootInActiveWindow ?: return false
+            if (root.packageName?.toString() != SYSTEM_UI) return false
+            EDIT_SCREEN_TEXTS.any { t ->
+                root.findAccessibilityNodeInfosByText(t).orEmpty().any { it.isVisibleToUser }
+            }
+        } catch (_: Exception) {
+            false
         }
     }
 
