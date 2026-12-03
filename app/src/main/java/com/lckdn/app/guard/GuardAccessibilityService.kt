@@ -305,19 +305,49 @@ class GuardAccessibilityService : AccessibilityService() {
             (getSystemService(Context.POWER_SERVICE) as PowerManager).isPowerSaveMode
         } catch (_: Exception) {
             false
-        }
+        } || Prefs.xiaomiUltraOn(this)
         if (!on) return
         try {
             Settings.Global.putInt(contentResolver, "low_power", 0)
         } catch (_: Exception) {
         }
+        // Xiaomi / HyperOS Ultra battery saver ("SuperPower"). The flag lives in the system table,
+        // which also needs the WRITE_SETTINGS app-op (granted over adb together with the other one).
+        for (key in listOf("power_supersave_mode_open", "superpower_switching_state")) {
+            try {
+                Settings.System.putInt(contentResolver, key, 0)
+            } catch (_: Exception) {
+            }
+        }
         performGlobalAction(GLOBAL_ACTION_HOME)
         toast(getString(R.string.tamper_blocked))
+    }
+
+    /**
+     * Keeps the battery-saver and Ultra battery saver tiles out of Quick Settings altogether, so
+     * there is nothing to tap. Needs the adb grant; if the system re-adds them they are removed
+     * again within a few seconds.
+     */
+    private fun scrubPowerTiles() {
+        if (!Prefs.isLocked(this) || !canRevertPowerSave()) return
+        try {
+            val tiles = Settings.Secure.getString(contentResolver, "sysui_qs_tiles") ?: return
+            val kept = tiles.split(",").filterNot {
+                val t = it.lowercase()
+                t == "batterysaver" || t.contains("superpower") || t.contains("powersave") ||
+                    t.contains("battery_saver")
+            }
+            if (kept.size != tiles.split(",").size) {
+                Settings.Secure.putString(contentResolver, "sysui_qs_tiles", kept.joinToString(","))
+            }
+        } catch (_: Exception) {
+        }
     }
 
     private val watchdog = object : Runnable {
         override fun run() {
             Protection.ensureRunning(this@GuardAccessibilityService)
+            scrubPowerTiles()
             revertPowerSave()
             Notifications.refreshStatusIfDue(this@GuardAccessibilityService)
             if (SystemClock.uptimeMillis() - lastBrowserScan > 60_000) scanBrowsers()
