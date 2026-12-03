@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Settings
 
 /** All persistent state. Writes use commit() so a crash can never lose the lock. */
 object Prefs {
@@ -53,9 +54,19 @@ object Prefs {
             (c.applicationContext.getSystemService(Context.POWER_SERVICE) as PowerManager).isPowerSaveMode
         } catch (_: Exception) {
             false
-        }
+        } || xiaomiUltraOn(c)
         powerSaveCheckedAt = now
         return powerSaveCached
+    }
+
+    /** Xiaomi / HyperOS "Ultra battery saver" (SuperPower): its own flag, not Android's standard one. */
+    fun xiaomiUltraOn(c: Context): Boolean = try {
+        val cr = c.applicationContext.contentResolver
+        Settings.System.getInt(cr, "power_supersave_mode_open", 0) == 1 ||
+            Settings.System.getInt(cr, "superpower_switching_state", 0) == 1 ||
+            Settings.Secure.getInt(cr, "pc_security_center_super_power_mode_enter_local", 0) == 1
+    } catch (_: Exception) {
+        false
     }
 
     fun flag(c: Context, key: String): Boolean {
