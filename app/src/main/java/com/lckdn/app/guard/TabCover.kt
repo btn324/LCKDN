@@ -27,7 +27,7 @@ class TabCover(private val service: AccessibilityService) {
         private set
 
     @SuppressLint("ClickableViewAccessibility")
-    fun show(pkg: String, bounds: Rect, darkColor: Int, invisible: Boolean = false) {
+    fun show(pkg: String, bounds: Rect, darkColor: Int, invisible: Boolean = false, solid: Boolean = false) {
         if (bounds.isEmpty) {
             hide()
             return
@@ -36,6 +36,7 @@ class TabCover(private val service: AccessibilityService) {
         if (view != null && shownInvisible != invisible) hide()
         val color = when {
             invisible -> Color.TRANSPARENT
+            solid -> darkColor
             isNight() -> darkColor
             else -> LIGHT
         }

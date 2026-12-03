@@ -280,6 +280,7 @@ class GuardAccessibilityService : AccessibilityService() {
     private var censor: CensorOverlay? = null
     /** Covers only LCKDN's own row on autostart / battery lists, so other apps stay settable. */
     private var rowCover: TabCover? = null
+    private var editCover: TabCover? = null
     private val lastCheck = HashMap<String, Long>()
     private var lastAction = 0L
 
@@ -390,6 +391,7 @@ class GuardAccessibilityService : AccessibilityService() {
         cover = TabCover(this)
         censor = CensorOverlay(this)
         rowCover = TabCover(this)
+        editCover = TabCover(this)
         try {
             registerReceiver(powerSaveReceiver, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED))
         } catch (_: Exception) {
@@ -411,6 +413,7 @@ class GuardAccessibilityService : AccessibilityService() {
         } catch (_: Exception) {
         }
         cover?.hide()
+        editCover?.hide()
         censor?.hide()
         rowCover?.hide()
         super.onDestroy()
@@ -1045,6 +1048,38 @@ class GuardAccessibilityService : AccessibilityService() {
         return true
     }
 
+    /**
+     * Covers the Control Center's "Edit" button with a solid black bar, so tiles (such as the
+     * battery-saver ones) can't be added back or rearranged while locked in.
+     */
+    private fun coverEditButton(root: AccessibilityNodeInfo) {
+        val c = editCover ?: return
+        val labels = setOf("edit", "szerkesztés", "szerkesztes", "szerkesztés")
+        val screenH = resources.displayMetrics.heightPixels
+        val rect = Rect()
+        for (term in listOf("edit", "szerkeszt")) {
+            val nodes = root.findAccessibilityNodeInfosByText(term).orEmpty()
+            for (node in nodes) {
+                if (!node.isVisibleToUser) continue
+                val label = (node.text ?: node.contentDescription)?.toString()?.trim()?.lowercase()
+                if (label == null || label !in labels) continue
+                var target: AccessibilityNodeInfo = node
+                var cur: AccessibilityNodeInfo = node
+                for (level in 0 until 3) {
+                    cur.getBoundsInScreen(rect)
+                    if (rect.height() >= screenH / 8) break
+                    if (cur.isClickable) target = cur
+                    cur = cur.parent ?: break
+                }
+                val bounds = Rect()
+                target.getBoundsInScreen(bounds)
+                c.show(SYSTEM_UI, bounds, 0xFF000000.toInt(), solid = true)
+                return
+            }
+        }
+        if (c.coveredPackage == SYSTEM_UI) c.hide()
+    }
+
     /** True once WRITE_SECURE_SETTINGS has been granted over adb, so battery saver can be undone. */
     private fun canRevertPowerSave(): Boolean = try {
         checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) ==
@@ -1068,7 +1103,11 @@ class GuardAccessibilityService : AccessibilityService() {
         lastCheck["shade_tiles"] = now
         try {
             val root = rootInActiveWindow ?: return
-            if (root.packageName?.toString() != SYSTEM_UI) return
+            if (root.packageName?.toString() != SYSTEM_UI) {
+                editCover?.hide()
+                return
+            }
+            coverEditButton(root)
             val c = rowCover
             val maxTile = resources.displayMetrics.heightPixels / 6
             val rect = Rect()
