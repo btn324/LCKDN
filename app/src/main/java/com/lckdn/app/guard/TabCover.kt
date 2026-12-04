@@ -22,6 +22,13 @@ class TabCover(private val service: AccessibilityService) {
     private val shown = Rect()
     private var shownInvisible = false
 
+    /**
+     * Every cover is see-through: it still swallows taps on the area it covers, but nothing is
+     * drawn. (The parameters `invisible` and `solid` on show() are kept for the callers but no
+     * longer change how a cover looks.)
+     */
+    private val ALWAYS_INVISIBLE = true
+
     /** Package whose tab is currently covered, or null. */
     var coveredPackage: String? = null
         private set
@@ -33,9 +40,9 @@ class TabCover(private val service: AccessibilityService) {
             return
         }
         // Switching between a visible and an invisible panel needs a fresh window.
-        if (view != null && shownInvisible != invisible) hide()
+        if (view != null && shownInvisible != ALWAYS_INVISIBLE) hide()
         val color = when {
-            invisible -> Color.TRANSPARENT
+            ALWAYS_INVISIBLE -> Color.TRANSPARENT
             solid -> darkColor
             isNight() -> darkColor
             else -> LIGHT
@@ -50,7 +57,7 @@ class TabCover(private val service: AccessibilityService) {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            if (invisible) PixelFormat.TRANSLUCENT else PixelFormat.OPAQUE
+            if (ALWAYS_INVISIBLE) PixelFormat.TRANSLUCENT else PixelFormat.OPAQUE
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             x = bounds.left
@@ -71,7 +78,7 @@ class TabCover(private val service: AccessibilityService) {
                 wm.updateViewLayout(current, lp)
             }
             shown.set(bounds)
-            shownInvisible = invisible
+            shownInvisible = ALWAYS_INVISIBLE
             coveredPackage = pkg
         } catch (_: Exception) {
             hide()
