@@ -212,12 +212,9 @@ class GuardAccessibilityService : AccessibilityService() {
          */
         val POWER_SAVE_TERMS = listOf(
             "ultra battery", "ultra power", "extreme battery", "extreme power", "super battery",
-            "super power saving", "maximum power saving", "max power saving", "battery saver",
-            "power saving mode", "power saver", "power-saving", "low power mode",
-            // Hungarian (accented and plain forms)
-            "ultra akkumul", "akkumulátorkímélő", "akkumulatorkimelo", "akkumulátor-takarékos",
-            "akkumulator-takarekos", "energiatakarékos", "energiatakarekos", "takarékos mód",
-            "takarekos mod"
+            "super power saving", "maximum power saving", "max power saving",
+            // Hungarian "ultra" names
+            "ultra akkumul", "ultra energia", "ultra takar"
         )
 
         /**
@@ -226,11 +223,8 @@ class GuardAccessibilityService : AccessibilityService() {
          * power saving", stock "Battery Saver"...). Any such window is closed on sight.
          */
         val POWER_SAVE_WINDOW_HINTS = listOf(
-            "powersave", "power_save", "powersaver", "power_saver", "powersaving", "power_saving",
-            "batterysaver", "battery_saver", "batterysaving", "battery_saving", "extremepower",
-            "extreme_power", "ultrapower", "ultra_power", "ultrabattery", "ultra_battery",
-            "superpower", "super_power", "lowpower", "low_power", "savemode", "save_mode",
-            "powerkeeper", "powercenter", "powermanager", "powermode", "power_mode"
+            "superpower", "super_power", "supersave", "super_save", "ultrapower", "ultra_power",
+            "ultrabattery", "ultra_battery", "extremepower", "extreme_power"
         )
 
         val DANGER = listOf(
@@ -303,16 +297,8 @@ class GuardAccessibilityService : AccessibilityService() {
      */
     private fun revertPowerSave() {
         if (!Prefs.isLocked(this)) return
-        val on = try {
-            (getSystemService(Context.POWER_SERVICE) as PowerManager).isPowerSaveMode
-        } catch (_: Exception) {
-            false
-        } || Prefs.xiaomiUltraOn(this)
-        if (!on) return
-        try {
-            Settings.Global.putInt(contentResolver, "low_power", 0)
-        } catch (_: Exception) {
-        }
+        // Only Ultra battery saver is switched back off; the simple battery saver is left alone.
+        if (!Prefs.xiaomiUltraOn(this)) return
         // Xiaomi / HyperOS Ultra battery saver ("SuperPower"). The flag lives in the system table,
         // which also needs the WRITE_SETTINGS app-op (granted over adb together with the other one).
         for (key in listOf("power_supersave_mode_open", "superpower_switching_state")) {
@@ -347,7 +333,6 @@ class GuardAccessibilityService : AccessibilityService() {
             cr.registerContentObserver(Settings.System.getUriFor("power_supersave_mode_open"), false, powerObserver)
             cr.registerContentObserver(Settings.System.getUriFor("superpower_switching_state"), false, powerObserver)
             cr.registerContentObserver(Settings.Secure.getUriFor("pc_security_center_super_power_mode_enter_local"), false, powerObserver)
-            cr.registerContentObserver(Settings.Global.getUriFor("low_power"), false, powerObserver)
             cr.registerContentObserver(Settings.Secure.getUriFor("sysui_qs_tiles"), false, powerObserver)
         } catch (_: Exception) {
         }
@@ -364,8 +349,7 @@ class GuardAccessibilityService : AccessibilityService() {
             val tiles = Settings.Secure.getString(contentResolver, "sysui_qs_tiles") ?: return
             val kept = tiles.split(",").filterNot {
                 val t = it.lowercase()
-                t == "batterysaver" || t.contains("superpower") || t.contains("powersave") ||
-                    t.contains("battery_saver")
+                t.contains("superpower")
             }
             if (kept.size != tiles.split(",").size) {
                 Settings.Secure.putString(contentResolver, "sysui_qs_tiles", kept.joinToString(","))
@@ -657,7 +641,8 @@ class GuardAccessibilityService : AccessibilityService() {
                     putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "")
                 }
                 focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-                toast(getString(R.string.search_blocked))
+                // Name the matched terms so a false positive can be reported and fixed.
+                toast(getString(R.string.search_blocked) + " · " + Blocklist.explain(typed))
                 lastAction = SystemClock.uptimeMillis()
                 return
             }
@@ -753,7 +738,7 @@ class GuardAccessibilityService : AccessibilityService() {
                         putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "")
                     }
                     node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-                    toast(getString(R.string.search_blocked))
+                    toast(getString(R.string.search_blocked) + " · " + Blocklist.explain(text))
                     lastAction = SystemClock.uptimeMillis()
                 } else {
                     act(GLOBAL_ACTION_BACK, getString(R.string.search_blocked))
@@ -1359,11 +1344,14 @@ class GuardAccessibilityService : AccessibilityService() {
                     .putExtra(BlockedActivity.EXTRA_DETAIL, why)
             )
         } catch (_: Exception) {
-            toast(reason)
+            // The block screen could not open (background launches can be restricted), so the
+            // reason and the matched terms go into the toast instead.
+            toast(if (why.isNotEmpty()) "$reason ($why)" else reason)
         }
     }
 
     private fun toast(message: String) {
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        val length = if (message.length > 40) Toast.LENGTH_LONG else Toast.LENGTH_SHORT
+        Toast.makeText(this, message, length).show()
     }
 }
