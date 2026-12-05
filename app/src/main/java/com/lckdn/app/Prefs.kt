@@ -50,11 +50,8 @@ object Prefs {
     fun powerSaving(c: Context): Boolean {
         val now = SystemClock.elapsedRealtime()
         if (now - powerSaveCheckedAt < 1_000) return powerSaveCached
-        powerSaveCached = try {
-            (c.applicationContext.getSystemService(Context.POWER_SERVICE) as PowerManager).isPowerSaveMode
-        } catch (_: Exception) {
-            false
-        } || xiaomiUltraOn(c)
+        // Only Ultra battery saver counts: it is the one that can switch the VPN off.
+        powerSaveCached = xiaomiUltraOn(c)
         powerSaveCheckedAt = now
         return powerSaveCached
     }
