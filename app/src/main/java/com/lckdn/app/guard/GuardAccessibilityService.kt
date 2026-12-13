@@ -43,6 +43,18 @@ class GuardAccessibilityService : AccessibilityService() {
         /** Facebook / Messenger: Reels live in these. */
         val FACEBOOK = setOf("com.facebook.katana", "com.facebook.lite", "com.facebook.orca")
 
+        const val DISCORD = "com.discord"
+
+        /**
+         * Apps with a private-chat surface (Instagram Direct, Messenger, Discord) where
+         * message history must not be judged like a feed: one flagged word in a
+         * conversation used to lock that conversation away for good. On a chat surface
+         * only a precise age gate or a clearly explicit message closes the screen
+         * (see [FeedGuardPolicy] and [Blocklist.isExplicitChatMessage]); feeds, search
+         * and Reels in the same apps keep the strict check.
+         */
+        val CHAT_APPS = setOf(INSTAGRAM, DISCORD) + FACEBOOK
+
         /**
          * Social / content apps where explicit posts, captions and NSFW feeds appear. In these we
          * clear explicit searches, close explicit posts by their visible text, and back out of
@@ -627,16 +639,78 @@ class GuardAccessibilityService : AccessibilityService() {
     private fun isBrowser(pkg: String) =
         pkg in BROWSERS || pkg in otherBrowsers || pkg.contains("browser", ignoreCase = true)
 
+    /** Visible texts from one screen scan, plus whether it looks like a chat surface. */
+    private data class ScreenScan(
+        val texts: List<String>,
+        val hasMessageComposer: Boolean,
+        val hasChatMarker: Boolean
+    )
+
+    /**
+     * Visible text only, one entry per node, editable fields excluded.
+     *
+     * The old check concatenated the whole view tree — hidden nodes, the user's own
+     * draft, usernames, channel lists and every message on screen — into one blob,
+     * so two weak words in two different messages, or a word in a screen that was
+     * not even showing, closed the app. Each post / message / label now stands or
+     * falls on its own text.
+     */
+    private fun scanScreen(root: AccessibilityNodeInfo): ScreenScan {
+        val texts = ArrayList<String>()
+        var hasMessageComposer = false
+        var hasChatMarker = false
+        val stack = ArrayDeque<AccessibilityNodeInfo>()
+        stack.addLast(root)
+        var seen = 0
+        while (stack.isNotEmpty() && seen < 1200) {
+            val node = stack.removeLast()
+            seen++
+            if (node.isVisibleToUser) {
+                val id = node.viewIdResourceName
+                if (FeedGuardPolicy.isChatViewId(id)) hasChatMarker = true
+                if (node.isEditable) {
+                    if (FeedGuardPolicy.isMessageComposer(
+                            id, node.hintText?.toString(), node.contentDescription?.toString()
+                        )
+                    ) hasMessageComposer = true
+                } else if (!node.isPassword) {
+                    val text = listOfNotNull(
+                        node.text?.toString(), node.contentDescription?.toString()
+                    ).joinToString("\n").trim()
+                    if (text.isNotEmpty()) {
+                        val lower = text.lowercase()
+                        texts.add(lower)
+                        if (FeedGuardPolicy.isChatHeader(lower)) hasChatMarker = true
+                    }
+                }
+            }
+            for (i in 0 until node.childCount) node.getChild(i)?.let { stack.addLast(it) }
+        }
+        return ScreenScan(texts, hasMessageComposer, hasChatMarker)
+    }
+
     /**
      * Reddit, X, Telegram and other feed apps: clear explicit searches, close explicit posts by
-     * their visible text, and back out of "sensitive / 18+" gates. Image-only content with no
-     * text cannot be read by accessibility, so this is a strong filter, not a perfect one.
+     * their visible text, and back out of "sensitive / 18+" gates. Chat surfaces (Instagram
+     * Direct, Discord, Messenger) use the narrower chat rule in [FeedGuardPolicy] so normal
+     * conversation is not falsely blocked. Image-only content with no text cannot be read by
+     * accessibility, so this is a strong filter, not a perfect one.
      */
     private fun checkFeedApp(root: AccessibilityNodeInfo) {
+        val pkg = root.packageName?.toString().orEmpty()
         val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
         if (focused?.isEditable == true) {
+            // Only a search field is cleared. A message / comment / reply draft is the
+            // user's own text: wiping it because it contains a flagged word (common
+            // slang included) was a false block, not a search. An unlabelled field
+            // keeps the old behaviour, so an unknown app's search box stays covered.
+            val isDraft = FeedGuardPolicy.isDraftComposer(
+                focused.viewIdResourceName,
+                focused.hintText?.toString(),
+                focused.contentDescription?.toString()
+            )
             val typed = focused.text?.toString()
-            if (typed != null && Blocklist.isExplicitText(typed)) {
+            if (!isDraft && typed != null && Blocklist.isExplicitText(typed)) {
                 val args = Bundle().apply {
                     putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "")
                 }
@@ -647,13 +721,34 @@ class GuardAccessibilityService : AccessibilityService() {
                 return
             }
         }
-        val text = collectText(root, limit = 1200)
-        if (Blocklist.isExplicitContent(text) || FEED_GATES.any { text.contains(it) }) {
-            val g = FEED_GATES.firstOrNull { text.contains(it) }
-            blockPage(
-                getString(R.string.content_blocked),
-                "feed · ${root.packageName} · ${g ?: Blocklist.explain(text)}"
-            )
+        val scan = scanScreen(root)
+        val chatSurface = pkg in CHAT_APPS && (scan.hasMessageComposer || scan.hasChatMarker)
+        for (text in scan.texts) {
+            if (chatSurface) {
+                // Chat (Instagram Direct, Discord, Messenger): normal conversation
+                // stays usable. Only a precise age gate for the whole space, or a
+                // clearly explicit message (adult link / two strong terms), closes it.
+                val gate = FeedGuardPolicy.chatGateIn(text)
+                if (gate != null || Blocklist.isExplicitChatMessage(text)) {
+                    blockPage(
+                        getString(R.string.content_blocked),
+                        "chat · $pkg · ${gate ?: Blocklist.explain(text)}"
+                    )
+                    return
+                }
+            } else {
+                // A Discord channel label in the list is not content; the age gate
+                // still fires when the channel itself is opened.
+                if (pkg == DISCORD && FeedGuardPolicy.isChannelLabel(text)) continue
+                val gate = FEED_GATES.firstOrNull { text.contains(it) }
+                if (gate != null || Blocklist.isExplicitContent(text)) {
+                    blockPage(
+                        getString(R.string.content_blocked),
+                        "feed · $pkg · ${gate ?: Blocklist.explain(text)}"
+                    )
+                    return
+                }
+            }
         }
     }
 
