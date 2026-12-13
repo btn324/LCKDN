@@ -53,7 +53,16 @@ class GuardAccessibilityService : AccessibilityService() {
          * (see [FeedGuardPolicy] and [Blocklist.isExplicitChatMessage]); feeds, search
          * and Reels in the same apps keep the strict check.
          */
-        val CHAT_APPS = setOf(INSTAGRAM, DISCORD) + FACEBOOK
+        /**
+         * Chat-first apps: every screen is chat (channel list, settings, DMs), so the
+         * chat rule always applies. Detecting a composer first failed on Discord
+         * screens without one — a channel-list label containing "age-restricted"
+         * was then judged by the feed rule and blocked at random.
+         */
+        val ALWAYS_CHAT_APPS = setOf(DISCORD, "com.facebook.orca")
+
+        /** Feed apps with a chat surface inside them, recognised by composer / markers. */
+        val CHAT_SURFACE_APPS = setOf(INSTAGRAM) + FACEBOOK
 
         /**
          * Social / content apps where explicit posts, captions and NSFW feeds appear. In these we
@@ -82,16 +91,6 @@ class GuardAccessibilityService : AccessibilityService() {
             "com.azarlive.android", "com.wildec.meet24", "com.tinder", "com.bumble.app",
             "org.joinmastodon.android", "com.mastodon.android", "com.deviantart.android.damobile",
             "com.patreon.android", "com.fansly.app", "com.vsco.cam", "com.weheartit"
-        )
-
-        /** Age / content gates that precede explicit media. Matched case-insensitively. */
-        val FEED_GATES = listOf(
-            "sexually explicit", "contains nudity", "mature content", "sensitive content",
-            "adult content", "nsfw content", "18+ content", "over 18 to view", "contains sensitive",
-            "r/nsfw", "/r/nsfw", "marked as 18+", "view sensitive", "nsfw",
-            "you must be 18", "are you over 18", "i'm over 18", "over 18 only", "age-restricted",
-            "age restricted", "explicit content", "graphic content", "this community is for adults",
-            "felnőtt tartalom", "kényes tartalom", "18 éven felüli", "érzékeny tartalom"
         )
 
         val YT_SHORTS_IDS = listOf(
@@ -722,32 +721,35 @@ class GuardAccessibilityService : AccessibilityService() {
             }
         }
         val scan = scanScreen(root)
-        val chatSurface = pkg in CHAT_APPS && (scan.hasMessageComposer || scan.hasChatMarker)
+        val chatSurface = pkg in ALWAYS_CHAT_APPS ||
+            (pkg in CHAT_SURFACE_APPS && (scan.hasMessageComposer || scan.hasChatMarker))
+        if (chatSurface) {
+            // Chat (Instagram Direct, Discord, Messenger): normal conversation
+            // stays usable. Only a precise age gate for the whole space, or a
+            // clearly explicit message (adult link / two strong terms), closes it.
+            FeedGuardPolicy.chatGateOnScreen(scan.texts)?.let { gate ->
+                blockPage(getString(R.string.content_blocked), "chat · $pkg · $gate")
+                return
+            }
+            for (text in scan.texts) {
+                if (Blocklist.isExplicitChatMessage(text)) {
+                    blockPage(
+                        getString(R.string.content_blocked),
+                        "chat · $pkg · ${Blocklist.explain(text)}"
+                    )
+                    return
+                }
+            }
+            return
+        }
         for (text in scan.texts) {
-            if (chatSurface) {
-                // Chat (Instagram Direct, Discord, Messenger): normal conversation
-                // stays usable. Only a precise age gate for the whole space, or a
-                // clearly explicit message (adult link / two strong terms), closes it.
-                val gate = FeedGuardPolicy.chatGateIn(text)
-                if (gate != null || Blocklist.isExplicitChatMessage(text)) {
-                    blockPage(
-                        getString(R.string.content_blocked),
-                        "chat · $pkg · ${gate ?: Blocklist.explain(text)}"
-                    )
-                    return
-                }
-            } else {
-                // A Discord channel label in the list is not content; the age gate
-                // still fires when the channel itself is opened.
-                if (pkg == DISCORD && FeedGuardPolicy.isChannelLabel(text)) continue
-                val gate = FEED_GATES.firstOrNull { text.contains(it) }
-                if (gate != null || Blocklist.isExplicitContent(text)) {
-                    blockPage(
-                        getString(R.string.content_blocked),
-                        "feed · $pkg · ${gate ?: Blocklist.explain(text)}"
-                    )
-                    return
-                }
+            val gate = FeedGuardPolicy.feedGateIn(text)
+            if (gate != null || Blocklist.isExplicitContent(text)) {
+                blockPage(
+                    getString(R.string.content_blocked),
+                    "feed · $pkg · ${gate ?: Blocklist.explain(text)}"
+                )
+                return
             }
         }
     }
@@ -905,8 +907,8 @@ class GuardAccessibilityService : AccessibilityService() {
         if (onReddit && Blocklist.isRedditNsfw((url ?: "") + "\n" + page)) {
             return blockPage(getString(R.string.page_blocked), "reddit nsfw · $pkg")
         }
-        if (Blocklist.isExplicitContent(page) || FEED_GATES.any { page.contains(it) }) {
-            val g = FEED_GATES.firstOrNull { page.contains(it) }
+        val g = FeedGuardPolicy.feedGateIn(page)
+        if (Blocklist.isExplicitContent(page) || g != null) {
             blockPage(
                 getString(R.string.page_blocked),
                 "page · $pkg · url=${url ?: "?"} · ${g ?: Blocklist.explain(page)}"
@@ -971,10 +973,10 @@ class GuardAccessibilityService : AccessibilityService() {
             if (root.packageName?.toString() != pkg) return
             val web = findWebView(root) ?: return
             val text = collectText(web, limit = 1000)
-            if (Blocklist.isExplicitContent(text) || FEED_GATES.any { text.contains(it) } ||
+            val g = FeedGuardPolicy.feedGateIn(text)
+            if (Blocklist.isExplicitContent(text) || g != null ||
                 (text.contains("reddit") && Blocklist.isRedditNsfw(text))
             ) {
-                val g = FEED_GATES.firstOrNull { text.contains(it) }
                 blockPage(
                     getString(R.string.page_blocked),
                     "in-app · $pkg · ${g ?: if (text.contains("reddit")) "reddit" else Blocklist.explain(text)}"

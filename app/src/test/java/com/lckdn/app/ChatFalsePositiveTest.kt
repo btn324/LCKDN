@@ -106,8 +106,47 @@ class ChatFalsePositiveTest {
         assertNull(FeedGuardPolicy.chatGateIn("don't post nsfw here"))
         assertNull(FeedGuardPolicy.chatGateIn("sensitive content warning for the news"))
         assertNull(FeedGuardPolicy.chatGateIn("#nsfw-talk"))
-        assertNotNull(FeedGuardPolicy.chatGateIn("age-restricted channel"))
+        // A label / settings toggle, not a gate dialog.
+        assertNull(FeedGuardPolicy.chatGateIn("age-restricted channel"))
+        assertNull(FeedGuardPolicy.chatGateIn("#general, age-restricted channel"))
         assertNotNull(FeedGuardPolicy.chatGateIn("are you over 18 and willing to view adult content?"))
+    }
+
+    @Test
+    fun discordAgeGateDialogBlocksButLabelsAndSettingsDoNot() {
+        // Channel list: an age-restricted channel label is not content.
+        assertNull(
+            FeedGuardPolicy.chatGateOnScreen(
+                listOf("#general", "#media, age-restricted channel", "#announcements")
+            )
+        )
+        // Channel settings: the toggle and its description, no gate button.
+        assertNull(
+            FeedGuardPolicy.chatGateOnScreen(
+                listOf(
+                    "age-restricted channel",
+                    "users will need to confirm they are over 18 to view this channel"
+                )
+            )
+        )
+        // The real gate dialog: title + body + Continue.
+        assertNotNull(
+            FeedGuardPolicy.chatGateOnScreen(
+                listOf(
+                    "age-restricted channel",
+                    "this channel is marked as age-restricted. are you over 18 and willing to view adult content?",
+                    "nope", "continue"
+                )
+            )
+        )
+    }
+
+    @Test
+    fun bareAgeRestrictedIsNotAFeedGate() {
+        assertNull(FeedGuardPolicy.feedGateIn("age-restricted"))
+        assertNull(FeedGuardPolicy.feedGateIn("new age-restricted content policy announced"))
+        assertNotNull(FeedGuardPolicy.feedGateIn("sensitive content"))
+        assertNotNull(FeedGuardPolicy.feedGateIn("nsfw"))
     }
 
     @Test

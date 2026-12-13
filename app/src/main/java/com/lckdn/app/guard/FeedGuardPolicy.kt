@@ -47,23 +47,35 @@ object FeedGuardPolicy {
     )
 
     /**
-     * Age gates that guard a whole chat space (a Discord age-restricted channel, an
-     * adults-only community). Deliberately precise phrases only: a bare "nsfw" or
-     * "sensitive content" mentioned in a message, a channel name or a settings
-     * toggle is not a gate and must not close the conversation.
+     * Age-gate body phrases that guard a whole chat space. Deliberately precise
+     * phrases only: a bare "nsfw", "sensitive content" or "age-restricted"
+     * mentioned in a message, a channel label ("#x, age-restricted channel" in
+     * the Discord channel list) or a settings toggle ("Age-Restricted Channel")
+     * is not a gate and must not close the conversation. The Discord gate dialog
+     * itself is recognised by [chatGateOnScreen] from its title + body + button
+     * together, since its title alone is also the settings toggle's label.
      */
     private val CHAT_GATES = listOf(
-        "age-restricted channel", "age restricted channel",
-        "age-restricted community", "age restricted community",
-        "age-restricted server", "age restricted server",
-        "this channel is age-restricted", "this channel is age restricted",
         "this community is for adults", "adults-only community", "adults only community",
         "you must be at least 18", "you must be 18", "are you over 18",
-        "i'm over 18", "im over 18", "over 18 only", "18+ channel", "nsfw channel",
-        "confirm your age", "verify your age to view",
-        "korhatáros csatorna", "korhataros csatorna",
+        "i'm over 18", "im over 18",
         "csak 18 éven felülieknek", "csak 18 even felulieknek",
         "elmúltál 18", "elmultal 18", "betöltötted a 18", "betoltotted a 18"
+    )
+
+    /**
+     * Age / content gates that precede explicit media on a feed or page. Matched
+     * case-insensitively, per visible node. Bare "age-restricted" is deliberately
+     * absent: it appears in Discord channel labels, settings toggles and ordinary
+     * articles, and a real gate always carries one of the phrases below as well.
+     */
+    private val FEED_GATES = listOf(
+        "sexually explicit", "contains nudity", "mature content", "sensitive content",
+        "adult content", "nsfw content", "18+ content", "over 18 to view", "contains sensitive",
+        "r/nsfw", "/r/nsfw", "marked as 18+", "view sensitive", "nsfw",
+        "you must be 18", "are you over 18", "i'm over 18", "over 18 only",
+        "explicit content", "graphic content", "this community is for adults",
+        "felnőtt tartalom", "kényes tartalom", "18 éven felüli", "érzékeny tartalom"
     )
 
     /** Exact header labels of a chat inbox / DM list. */
@@ -118,6 +130,31 @@ object FeedGuardPolicy {
 
     /** The precise age-gate phrase in [text] (already lowercased), if any. */
     fun chatGateIn(text: String): String? = CHAT_GATES.firstOrNull { it in text }
+
+    /** The feed / page gate phrase in [text] (already lowercased), if any. */
+    fun feedGateIn(text: String): String? = FEED_GATES.firstOrNull { it in text }
+
+    /**
+     * An age gate on a chat screen, from all its visible texts together.
+     *
+     * Discord's age-restricted channel dialog is a title ("Age-Restricted
+     * Channel"), a body asking whether you are over 18 / willing to view adult
+     * content, and a Continue button. The same title alone is the channel
+     * settings toggle and a channel-list label, so it only counts as a gate
+     * with the body and the button beside it.
+     */
+    fun chatGateOnScreen(texts: List<String>): String? {
+        for (text in texts) chatGateIn(text)?.let { return it }
+        val joined = texts.joinToString("\n")
+        val gateTitle = "age-restricted channel" in joined || "age restricted channel" in joined ||
+            "korhatáros csatorna" in joined || "korhataros csatorna" in joined
+        val gateBody = "over 18" in joined || "adult content" in joined ||
+            "18 éven felüli" in joined || "felnőtt tartalom" in joined
+        val gateButton = texts.any {
+            it.trim() in setOf("continue", "folytatás", "folytatas", "yes", "igen")
+        }
+        return if (gateTitle && gateBody && gateButton) "age-restricted channel gate" else null
+    }
 
     /**
      * A Discord channel label such as "#nsfw-talk". A label in the channel list is
