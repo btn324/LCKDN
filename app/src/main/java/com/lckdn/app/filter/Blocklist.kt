@@ -342,21 +342,38 @@ object Blocklist {
     fun isExplicitContent(raw: String): Boolean {
         val f = fold(decode(raw))
         if (strongCore.any { hasKeyword(f, it) }) return true
-        var hits = 0
-        for (kw in adultKeywords) {
-            if (hasKeyword(f, kw)) {
-                hits++
-                if (hits >= 2) return true
-            }
-        }
-        for (w in boundaryKeywords) {
-            if (hasWord(f, w)) {
-                hits++
-                if (hits >= 2) return true
-            }
-        }
-        return false
+        // Two distinct, non-overlapping weak hits. Overlapping hits are one word, not
+        // two: "sexy" alone used to count as both "sex" and "sexy" and block a page.
+        return nonOverlappingHits(f, adultKeywords, boundaryKeywords) >= 2
     }
+
+    /** How many distinct, non-overlapping strong terms [raw] contains. */
+    fun strongHitCount(raw: String): Int =
+        nonOverlappingHits(fold(decode(raw)), strongCore, emptyList())
+
+    private val hostLike = Regex("([a-z0-9-]+\\.)+[a-z]{2,}")
+
+    /**
+     * True if [raw] contains a link to a known adult host (an adult domain or an
+     * adult TLD). A mere mention of a site name is not a link and does not count.
+     */
+    fun containsAdultLink(raw: String): Boolean {
+        val f = fold(decode(raw))
+        return hostLike.findAll(f).any { m ->
+            val host = m.value
+            adultTlds.any { host.endsWith(it) } || matchesSuffix(host, adultDomains)
+        }
+    }
+
+    /**
+     * One chat message, judged on its own. A single strong word in a conversation
+     * ("nsfw", an insult, slang) is talk, not explicit content, and blocking it
+     * would lock the whole conversation history away for good. A message closes
+     * the chat only when it carries a known adult link or two distinct strong
+     * terms — the shape of an actually explicit message.
+     */
+    fun isExplicitChatMessage(raw: String): Boolean =
+        containsAdultLink(raw) || strongHitCount(raw) >= 2
 
     /**
      * Diagnostics for the block screen: which terms made [isExplicitContent] /
@@ -426,27 +443,61 @@ object Blocklist {
         adultKeywords.any { hasKeyword(folded, it) } || boundaryKeywords.any { hasWord(folded, it) }
 
     /** True if [kw] occurs in [folded] at a position not inside an innocent word. */
-    private fun hasKeyword(folded: String, kw: String): Boolean {
+    private fun hasKeyword(folded: String, kw: String): Boolean =
+        firstKeywordIndex(folded, kw) >= 0
+
+    /** First position where [kw] occurs in [folded] outside an innocent word, or -1. */
+    private fun firstKeywordIndex(folded: String, kw: String): Int {
         var idx = folded.indexOf(kw)
         while (idx >= 0) {
-            if (!isExcused(folded, idx, kw.length)) return true
+            if (!isExcused(folded, idx, kw.length)) return idx
             idx = folded.indexOf(kw, idx + 1)
         }
-        return false
+        return -1
     }
 
-    /** True if [word] appears as a standalone word (not glued to more letters/digits). */
-    private fun hasWord(folded: String, word: String): Boolean {
+    /** First position where [word] stands alone in [folded], or -1. */
+    private fun firstWordIndex(folded: String, word: String): Int {
         var idx = folded.indexOf(word)
         while (idx >= 0) {
             val before = if (idx == 0) ' ' else folded[idx - 1]
             val afterPos = idx + word.length
             val after = if (afterPos >= folded.length) ' ' else folded[afterPos]
-            if (!before.isLetterOrDigit() && !after.isLetterOrDigit()) return true
+            if (!before.isLetterOrDigit() && !after.isLetterOrDigit()) return idx
             idx = folded.indexOf(word, idx + 1)
         }
-        return false
+        return -1
     }
+
+    /**
+     * Distinct keyword hits in [folded] that do not overlap each other, longest
+     * match first. One word can match several keywords ("sexy" = "sex" + "sexy",
+     * "erotica" = "erotic" + "erotica"); those are one hit, not several.
+     */
+    private fun nonOverlappingHits(
+        folded: String,
+        keywords: List<String>,
+        boundaryWords: List<String>
+    ): Int {
+        val spans = ArrayList<IntRange>()
+        for (kw in keywords) {
+            val idx = firstKeywordIndex(folded, kw)
+            if (idx >= 0) spans.add(idx until idx + kw.length)
+        }
+        for (w in boundaryWords) {
+            val idx = firstWordIndex(folded, w)
+            if (idx >= 0) spans.add(idx until idx + w.length)
+        }
+        val kept = ArrayList<IntRange>()
+        for (span in spans.sortedByDescending { it.last - it.first }) {
+            if (kept.none { span.first <= it.last && it.first <= span.last }) kept.add(span)
+        }
+        return kept.size
+    }
+
+    /** True if [word] appears as a standalone word (not glued to more letters/digits). */
+    private fun hasWord(folded: String, word: String): Boolean =
+        firstWordIndex(folded, word) >= 0
 
     /** True if the match at [start] sits inside a longer innocent word. */
     private fun isExcused(text: String, start: Int, len: Int): Boolean {
