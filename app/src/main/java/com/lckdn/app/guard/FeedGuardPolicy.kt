@@ -135,6 +135,48 @@ object FeedGuardPolicy {
     fun feedGateIn(text: String): String? = FEED_GATES.firstOrNull { it in text }
 
     /**
+     * Gate phrases that are a gate wherever they appear on a web page: they ask
+     * the visitor to confirm their age, or offer to reveal the gated media.
+     */
+    private val PAGE_GATE_PHRASES = listOf(
+        "over 18 to view", "marked as 18+", "view sensitive", "you must be 18",
+        "are you over 18", "i'm over 18", "over 18 only", "this community is for adults"
+    )
+
+    /**
+     * Gate labels that only count as a gate on a web page when the whole node is
+     * label-like (a badge, a warning title, a button). The same words inside a
+     * long paragraph are an article *mentioning* sensitive / mature / explicit
+     * content — a news report, a policy page, a parental-control guide — not a
+     * gate in front of explicit media, and must not make the site unusable.
+     * Together with [PAGE_GATE_PHRASES] this is exactly [FEED_GATES]; no gate
+     * phrase is dropped, only long-prose mentions of the label phrases stop
+     * counting. Feed apps keep the strict [feedGateIn] on every node.
+     */
+    private val PAGE_GATE_LABELS = listOf(
+        "sexually explicit", "contains nudity", "mature content", "sensitive content",
+        "adult content", "nsfw content", "18+ content", "contains sensitive",
+        "r/nsfw", "/r/nsfw", "nsfw", "explicit content", "graphic content",
+        "felnőtt tartalom", "kényes tartalom", "18 éven felüli", "érzékeny tartalom"
+    )
+
+    /** Longest node text (chars) that still reads as a gate label, not prose. */
+    private const val PAGE_GATE_LABEL_MAX = 80
+
+    /**
+     * The age / content gate in one visible web-page node (already lowercased),
+     * if any. Judged per node, never on the whole page glued together: a gate
+     * label in a footer and an unrelated word in the article are not a gate.
+     */
+    fun pageGateIn(text: String): String? {
+        PAGE_GATE_PHRASES.firstOrNull { it in text }?.let { return it }
+        if (text.trim().length <= PAGE_GATE_LABEL_MAX) {
+            return PAGE_GATE_LABELS.firstOrNull { it in text }
+        }
+        return null
+    }
+
+    /**
      * An age gate on a chat screen, from all its visible texts together.
      *
      * Discord's age-restricted channel dialog is a title ("Age-Restricted

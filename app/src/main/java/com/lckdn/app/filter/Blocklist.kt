@@ -164,7 +164,18 @@ object Blocklist {
         "striped", "stripes", "airstrip", "comic strip", "filmstrip", "outstrip", "gaza strip",
         "nudel", "denude", "dickinson", "benedict", "dickens", "predict", "verdict", "addict",
         "edict", "contradict", "dictat", "diction", "dictionar", "jurisdict", "indict", "valedict",
-        "slutsk", "clitheroe", "nudelsupp"
+        "slutsk", "clitheroe", "nudelsupp",
+        // Innocent everyday words / phrases on ordinary web pages that contain a
+        // blocked fragment: clothing sizes (xxxl), a cat, anatomy and food
+        // (spinal, spinach, pinata, pinafore contain "pina"), the economy and
+        // iconoclasts (contain Spanish "cono"), Figaro, airstrips and suits
+        // (landing strip, weatherstrip, pinstripe), and academic / health
+        // phrases (sexology, sex education, sexual health, intersex). Each
+        // excuses only the fragment inside that exact word or phrase; every
+        // other term on the page still counts as before.
+        "xxxl", "xxxxl", "pussycat", "spinal", "spinach", "pinata", "pinafore",
+        "econom", "iconoclas", "figaro", "landing strip", "weatherstrip", "pinstripe",
+        "sexolog", "sex education", "sexual health", "intersex"
     ).map { fold(it) }
 
     /**

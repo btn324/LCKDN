@@ -902,17 +902,28 @@ class GuardAccessibilityService : AccessibilityService() {
         }
         // Read the rendered page (title, visible text, image alt text), so explicit pages, image
         // results and NSFW posts are closed even on sites the domain list doesn't know.
-        val page = collectText(root, limit = if (pkg in FIREFOX) 400 else 700)
-        val onReddit = (url != null && Blocklist.isRedditHost(url)) || page.contains("reddit")
-        if (onReddit && Blocklist.isRedditNsfw((url ?: "") + "\n" + page)) {
+        // Each visible node is judged on its own, exactly like a feed post: the old
+        // check glued the whole page — hidden nodes, menus, footer, cookie banner
+        // and article — into one blob, so two innocent words in two unrelated
+        // corners of an ordinary page, or a word in text that was not even
+        // showing, closed the site and made it unusable.
+        val scan = scanScreen(root)
+        // Reddit's NSFW markers are strict, but only on Reddit itself: an article
+        // elsewhere that merely mentions Reddit and the word "nsfw" is not Reddit.
+        if (url != null && Blocklist.isRedditHost(url) &&
+            Blocklist.isRedditNsfw(url + "\n" + scan.texts.joinToString("\n"))
+        ) {
             return blockPage(getString(R.string.page_blocked), "reddit nsfw · $pkg")
         }
-        val g = FeedGuardPolicy.feedGateIn(page)
-        if (Blocklist.isExplicitContent(page) || g != null) {
-            blockPage(
-                getString(R.string.page_blocked),
-                "page · $pkg · url=${url ?: "?"} · ${g ?: Blocklist.explain(page)}"
-            )
+        for (text in scan.texts) {
+            val g = FeedGuardPolicy.pageGateIn(text)
+            if (g != null || Blocklist.isExplicitContent(text)) {
+                blockPage(
+                    getString(R.string.page_blocked),
+                    "page · $pkg · url=${url ?: "?"} · ${g ?: Blocklist.explain(text)}"
+                )
+                return
+            }
         }
     }
 
@@ -972,15 +983,22 @@ class GuardAccessibilityService : AccessibilityService() {
             val root = rootInActiveWindow ?: return
             if (root.packageName?.toString() != pkg) return
             val web = findWebView(root) ?: return
-            val text = collectText(web, limit = 1000)
-            val g = FeedGuardPolicy.feedGateIn(text)
-            if (Blocklist.isExplicitContent(text) || g != null ||
-                (text.contains("reddit") && Blocklist.isRedditNsfw(text))
-            ) {
-                blockPage(
-                    getString(R.string.page_blocked),
-                    "in-app · $pkg · ${g ?: if (text.contains("reddit")) "reddit" else Blocklist.explain(text)}"
-                )
+            // Visible nodes only, each judged on its own — same rule as a browser
+            // page. Gluing the whole WebView (hidden nodes included) into one blob
+            // let unrelated innocent words combine into a false block, and a page
+            // that merely mentioned Reddit next to the word "explicit" was closed
+            // as if it were Reddit NSFW. A real NSFW badge or age gate is its own
+            // visible label node and still blocks below.
+            val scan = scanScreen(web)
+            for (text in scan.texts) {
+                val g = FeedGuardPolicy.pageGateIn(text)
+                if (g != null || Blocklist.isExplicitContent(text)) {
+                    blockPage(
+                        getString(R.string.page_blocked),
+                        "in-app · $pkg · ${g ?: Blocklist.explain(text)}"
+                    )
+                    return
+                }
             }
         } catch (_: Exception) {
         }
