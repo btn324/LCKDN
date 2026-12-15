@@ -917,7 +917,7 @@ class GuardAccessibilityService : AccessibilityService() {
         }
         for (text in scan.texts) {
             val g = FeedGuardPolicy.pageGateIn(text)
-            if (g != null || Blocklist.isExplicitContent(text)) {
+            if (g != null || Blocklist.isExplicitWebPageNode(text)) {
                 blockPage(
                     getString(R.string.page_blocked),
                     "page · $pkg · url=${url ?: "?"} · ${g ?: Blocklist.explain(text)}"
@@ -992,7 +992,7 @@ class GuardAccessibilityService : AccessibilityService() {
             val scan = scanScreen(web)
             for (text in scan.texts) {
                 val g = FeedGuardPolicy.pageGateIn(text)
-                if (g != null || Blocklist.isExplicitContent(text)) {
+                if (g != null || Blocklist.isExplicitWebPageNode(text)) {
                     blockPage(
                         getString(R.string.page_blocked),
                         "in-app · $pkg · ${g ?: Blocklist.explain(text)}"

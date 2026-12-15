@@ -358,6 +358,36 @@ object Blocklist {
         return nonOverlappingHits(f, adultKeywords, boundaryKeywords) >= 2
     }
 
+    /**
+     * Gate-label phrases that are also strong terms below. On a web page a short
+     * node carrying one is a badge / warning label and blocks; the same phrase
+     * inside a long paragraph is an article *mentioning* the label (a news
+     * report, a policy page) and must not close the site. This mirrors
+     * FeedGuardPolicy.pageGateIn, which already lets long-prose mentions pass:
+     * without it, the strong-term check here re-blocked exactly the prose
+     * mentions pageGateIn had just cleared. Only the label phrase itself is
+     * excused, only in a long node; every other term in the paragraph, and
+     * every short label, still blocks exactly as before.
+     */
+    private val pageGateLabels = listOf(
+        "sexually explicit", "contains nudity", "mature content", "sensitive content",
+        "adult content", "nsfw content", "18+ content", "contains sensitive",
+        "r/nsfw", "/r/nsfw", "explicit content", "graphic content", "nsfw",
+        "felnott tartalom", "kenyes tartalom", "erzekeny tartalom"
+    ).map { fold(it) }
+
+    /** Longest web-page node (chars) that still reads as a label, not prose. */
+    private const val PAGE_LABEL_MAX = 80
+
+    /** One visible web-page node, judged on its own. See [pageGateLabels]. */
+    fun isExplicitWebPageNode(raw: String): Boolean {
+        val f = fold(decode(raw))
+        if (f.trim().length <= PAGE_LABEL_MAX) return isExplicitContent(f)
+        var stripped = f
+        for (label in pageGateLabels) stripped = stripped.replace(label, " ")
+        return isExplicitContent(stripped)
+    }
+
     /** How many distinct, non-overlapping strong terms [raw] contains. */
     fun strongHitCount(raw: String): Int =
         nonOverlappingHits(fold(decode(raw)), strongCore, emptyList())

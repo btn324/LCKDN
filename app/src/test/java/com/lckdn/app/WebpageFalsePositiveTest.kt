@@ -69,6 +69,42 @@ class WebpageFalsePositiveTest {
     }
 
     @Test
+    fun proseMentionDoesNotBlockThroughTheStrongTermCheckEither() {
+        // pageGateIn clears a long-prose mention, but "sensitive content" and
+        // "nsfw" are also strong terms: the page check must not re-block the
+        // same paragraph through that second door.
+        val prose = "the platform said the post had been labelled as sensitive content " +
+            "after users reported it to moderators earlier this week"
+        assertTrue(Blocklist.isExplicitContent(prose))
+        assertFalse(Blocklist.isExplicitWebPageNode(prose))
+        assertFalse(
+            Blocklist.isExplicitWebPageNode(
+                "the new policy explains how nsfw and explicit content rules will " +
+                    "apply to every community on the site from next month onwards"
+            )
+        )
+    }
+
+    @Test
+    fun shortLabelAndOtherTermsInProseStillBlock() {
+        assertTrue(Blocklist.isExplicitWebPageNode("sensitive content"))
+        assertTrue(Blocklist.isExplicitWebPageNode("nsfw"))
+        // Excusing the label phrase does not excuse the rest of the paragraph.
+        assertTrue(
+            Blocklist.isExplicitWebPageNode(
+                "the report about sensitive content rules also linked to free porn " +
+                    "videos that moderators had removed from the platform last week"
+            )
+        )
+        assertTrue(
+            Blocklist.isExplicitWebPageNode(
+                "this long article paragraph is about erotic stories and the history " +
+                    "of the genre across several centuries of printed literature"
+            )
+        )
+    }
+
+    @Test
     fun ageGatePhraseBlocksEvenInALongNode() {
         assertNotNull(
             FeedGuardPolicy.pageGateIn(
