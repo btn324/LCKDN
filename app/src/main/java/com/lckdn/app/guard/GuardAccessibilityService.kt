@@ -742,6 +742,20 @@ class GuardAccessibilityService : AccessibilityService() {
             }
             return
         }
+        // Adult / OnlyFans-type Instagram profiles: the profile's own text
+        // funnel (markers, or a subscribe/link cue beside an adult cue on a
+        // profile screen) closes it, even when no explicit keyword appears.
+        // Normal model / influencer profiles without adult markers stay open,
+        // and DMs keep the chat rule above.
+        if (pkg == INSTAGRAM) {
+            FeedGuardPolicy.adultCreatorProfileIn(scan.texts)?.let { marker ->
+                blockPage(
+                    getString(R.string.content_blocked),
+                    "instagram profile · $pkg · $marker"
+                )
+                return
+            }
+        }
         for (text in scan.texts) {
             val gate = FeedGuardPolicy.feedGateIn(text)
             if (gate != null || Blocklist.isExplicitContent(text)) {

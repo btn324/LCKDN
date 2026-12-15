@@ -199,6 +199,73 @@ object FeedGuardPolicy {
     }
 
     /**
+     * Adult-creator markers that identify an Instagram profile (or post) on
+     * their own, even when no single explicit keyword appears: the profile is
+     * a funnel to paid adult content. Deliberately phrases, not bare words —
+     * "model", "link in bio" or a link aggregator alone are ordinary
+     * fashion / fitness / influencer profiles and stay usable.
+     */
+    private val ADULT_CREATOR_MARKERS = listOf(
+        "🔞", "onlyfans", "only fans", "fansly", "manyvids", "chaturbate",
+        "stripchat", "camgirl", "cam girl", "pornstar", "porn star",
+        "adult model", "adult creator", "adult content creator", "adult film",
+        "adult actress", "adult actor", "erotic model", "nsfw model",
+        "nsfw creator", "spicy link", "spicy content", "exclusive content",
+        "vip content", "vip access", "private pics", "private photos",
+        "exclusive pics", "exclusive photos", "exclusive videos",
+        "uncensored content", "of link", "my of:", "adults only",
+        "18+ only", "minors dni", "dni minors", "no minors",
+        "felnőtt modell", "felnott modell", "erotikus modell",
+        "csak felnőtteknek", "csak felnottoknek", "kiskorúaknak tilos"
+    )
+
+    /** Funnel cues: the profile sends visitors off-platform to subscribe / pay. */
+    private val CREATOR_FUNNEL_CUES = listOf(
+        "link in bio", "link below", "dm for", "subscribe",
+        "linktr.ee", "beacons.ai", "allmylinks.com", "bio.link",
+        "campsite.bio", "hoo.be", "link.me"
+    )
+
+    /** Adult cues that, beside a funnel cue on a profile, mark it adult-type. */
+    private val CREATOR_ADULT_CUES = listOf(
+        "18+", "spicy", "uncensored", "minors", "bikini", "lingerie",
+        "sexy", "thong", "🍑", "🥵", "💋", "😈"
+    )
+
+    /** Instagram profile-header labels (English / Hungarian), as whole nodes. */
+    private fun isProfileScreen(texts: List<String>): Boolean {
+        val joined = texts.joinToString("\n")
+        val counts = ("followers" in joined && "following" in joined) ||
+            ("követő" in joined && "követés" in joined) ||
+            ("koveto" in joined && "kovetes" in joined)
+        val actions = texts.any {
+            it.trim() in setOf(
+                "follow", "following", "message", "követés", "követem",
+                "üzenet", "uzenet"
+            )
+        }
+        return counts && actions
+    }
+
+    /**
+     * An adult / OnlyFans-type Instagram profile, from its visible texts
+     * (already lowercased), or null. A strong marker blocks anywhere on
+     * Instagram; the weaker funnel + adult-cue combination only counts on a
+     * profile screen, so a feed caption saying "link in bio" next to an
+     * unrelated post cannot combine into a block. Photos themselves cannot
+     * be read by accessibility — this catches the profile's own text funnel,
+     * which is how these profiles advertise.
+     */
+    fun adultCreatorProfileIn(texts: List<String>): String? {
+        val joined = texts.joinToString("\n")
+        ADULT_CREATOR_MARKERS.firstOrNull { it in joined }?.let { return it }
+        if (!isProfileScreen(texts)) return null
+        val funnel = CREATOR_FUNNEL_CUES.firstOrNull { it in joined } ?: return null
+        val cue = CREATOR_ADULT_CUES.firstOrNull { it in joined } ?: return null
+        return "$funnel + $cue"
+    }
+
+    /**
      * A Discord channel label such as "#nsfw-talk". A label in the channel list is
      * not content; entering an age-restricted channel still hits its age gate.
      */
