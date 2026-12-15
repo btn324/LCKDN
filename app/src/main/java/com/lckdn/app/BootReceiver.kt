@@ -6,6 +6,7 @@ import android.content.Intent
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        DeviceOwner.applyRestrictions(context)
         Protection.ensureRunning(context)
         QuoteReceiver.schedule(context)
     }

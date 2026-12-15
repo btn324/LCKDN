@@ -77,6 +77,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        com.lckdn.app.DeviceOwner.applyRestrictions(this)
         Protection.ensureRunning(this)
         QuoteReceiver.schedule(this)
         handler.removeCallbacksAndMessages(null)

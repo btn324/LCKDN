@@ -18,6 +18,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.lckdn.app.DeviceOwner
 import com.lckdn.app.Notifications
 import com.lckdn.app.Prefs
 import com.lckdn.app.Protection
@@ -124,6 +125,14 @@ class SetupActivity : AppCompatActivity() {
             actionLabel = "Open"
         ) { startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) }
 
+        addStep(
+            "Device Owner (blocks safe mode)",
+            "Strongest mode. Safe mode disables LCKDN, so as Device Owner LCKDN makes Android refuse to boot into it, and also blocks factory reset from Settings, extra users and uninstalling. Set up once from a computer; removing it means wiping the phone.",
+            required = false,
+            done = DeviceOwner.isDeviceOwner(this),
+            actionLabel = "How"
+        ) { showDeviceOwnerHelp() }
+
         val locked = Prefs.isLocked(this)
         val ready = Protection.isReady(this)
         continueButton.isEnabled = locked || ready
@@ -132,6 +141,23 @@ class SetupActivity : AppCompatActivity() {
             ready -> "Continue"
             else -> "Complete the required steps"
         }
+    }
+
+    private fun showDeviceOwnerHelp() {
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Device Owner (blocks safe mode)")
+            .setMessage(
+                "Do this while LCKDN is unlocked, with a computer and USB cable:\n\n" +
+                    "1. Remove every account from the phone (Google, Xiaomi/Mi, others) and any extra users / Second space. Android only accepts a Device Owner on a phone with no accounts. You can sign back in afterwards.\n" +
+                    "2. Turn off LCKDN's uninstall protection (device admin) for now.\n" +
+                    "3. Enable Developer options → USB debugging, connect the phone, and run on the computer:\n\n" +
+                    "adb shell dpm set-device-owner com.lckdn.app/.AdminReceiver\n\n" +
+                    "4. Open LCKDN: this step should say Done. Then sign back into your accounts and lock in.\n\n" +
+                    "If the command refuses because accounts remain, the fallback is a factory reset, skipping every sign-in during setup, then steps 3–4.\n\n" +
+                    "Warning: once set, safe mode, factory reset from Settings and uninstalling are blocked by Android itself. The only way back is wiping the phone from recovery mode."
+            )
+            .setPositiveButton("Got it", null)
+            .show()
     }
 
     private fun addStep(
