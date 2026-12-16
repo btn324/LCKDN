@@ -71,28 +71,28 @@ class AdultCreatorProfileTest {
     ) + bio
 
     @Test
-    fun famousModelProfileBlocks() {
-        assertNotNull(
+    fun famousRegularModelStaysOpen() {
+        assertNull(
             FeedGuardPolicy.adultCreatorProfileIn(
                 famousProfile("256k followers", "fashion model | paris")
             )
         )
-        assertNotNull(
+        assertNull(
             FeedGuardPolicy.adultCreatorProfileIn(
                 famousProfile("1.2m followers", "model")
             )
         )
-        assertNotNull(
+        assertNull(
             FeedGuardPolicy.adultCreatorProfileIn(
                 famousProfile("100k followers", "fitness model")
             )
         )
-        assertNotNull(
+        assertNull(
             FeedGuardPolicy.adultCreatorProfileIn(
                 famousProfile("1,234,567 followers", "modell")
             )
         )
-        assertNotNull(
+        assertNull(
             FeedGuardPolicy.adultCreatorProfileIn(
                 listOf(
                     "jane.doe", "256 ezer követő", "123 követés",
@@ -125,6 +125,7 @@ class AdultCreatorProfileTest {
     @Test
     fun xxxCreatorMarkersBlock() {
         assertNotNull(FeedGuardPolicy.adultCreatorProfileIn(profile("xxx creator")))
+        assertNotNull(FeedGuardPolicy.adultCreatorProfileIn(famousProfile("2m followers", "adult model")))
         assertNotNull(FeedGuardPolicy.adultCreatorProfileIn(profile("fetish model")))
         assertNotNull(FeedGuardPolicy.adultCreatorProfileIn(profile("playboy model")))
     }

@@ -259,48 +259,10 @@ object FeedGuardPolicy {
      * be read by accessibility — this catches the profile's own text funnel,
      * which is how these profiles advertise.
      */
-    /** A profile that calls itself a model (whole word, EN/HU), not a username fragment. */
-    private val MODEL_WORD = Regex("""\b(model|modell|modeling|modelling)\b""")
-
-    /**
-     * Follower count on a profile header, in the formats Instagram shows:
-     * "256k followers", "1.2m followers", "1,234,567 followers", and the
-     * Hungarian "256 ezer követő" / "1,2 millió követő". The count and the
-     * label may be separate accessibility nodes, so this runs on the joined
-     * texts. Returns null when no follower count is readable.
-     */
-    private fun followerCountIn(joined: String): Long? {
-        val labelled = Regex(
-            """(\d[\d\s.,]*)\s*(k|m|ezer|millió|millio)?\s*(followers|követő|koveto)\b"""
-        ).find(joined) ?: return null
-        val raw = labelled.groupValues[1].trim()
-        val suffix = labelled.groupValues[2]
-        val multiplier = when (suffix) {
-            "k", "ezer" -> 1_000L
-            "m", "millió", "millio" -> 1_000_000L
-            else -> 1L
-        }
-        val value = if (multiplier > 1) {
-            raw.replace(" ", "").replace(",", ".").toDoubleOrNull() ?: return null
-        } else {
-            raw.replace(Regex("""[\s.,]"""), "").toDoubleOrNull() ?: return null
-        }
-        return (value * multiplier).toLong()
-    }
-
     fun adultCreatorProfileIn(texts: List<String>): String? {
         val joined = texts.joinToString("\n")
         ADULT_CREATOR_MARKERS.firstOrNull { it in joined }?.let { return it }
         if (!isProfileScreen(texts)) return null
-        // Famous model profiles (owner's rule, 2026-12-16): a profile that
-        // calls itself a model with 100k+ followers blocks even with a clean
-        // bio. Smaller model profiles and famous non-model profiles stay open.
-        if (MODEL_WORD.containsMatchIn(joined)) {
-            val followers = followerCountIn(joined)
-            if (followers != null && followers >= 100_000) {
-                return "famous model profile ($followers followers)"
-            }
-        }
         val funnel = CREATOR_FUNNEL_CUES.firstOrNull { it in joined } ?: return null
         val cue = CREATOR_ADULT_CUES.firstOrNull { it in joined } ?: return null
         return "$funnel + $cue"
