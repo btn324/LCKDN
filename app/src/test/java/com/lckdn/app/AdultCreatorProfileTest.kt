@@ -65,6 +65,70 @@ class AdultCreatorProfileTest {
         )
     }
 
+    private fun famousProfile(followers: String, vararg bio: String): List<String> = listOf(
+        "jane.doe", "1,200 posts", followers, "123 following",
+        "follow", "message"
+    ) + bio
+
+    @Test
+    fun famousModelProfileBlocks() {
+        assertNotNull(
+            FeedGuardPolicy.adultCreatorProfileIn(
+                famousProfile("256k followers", "fashion model | paris")
+            )
+        )
+        assertNotNull(
+            FeedGuardPolicy.adultCreatorProfileIn(
+                famousProfile("1.2m followers", "model")
+            )
+        )
+        assertNotNull(
+            FeedGuardPolicy.adultCreatorProfileIn(
+                famousProfile("100k followers", "fitness model")
+            )
+        )
+        assertNotNull(
+            FeedGuardPolicy.adultCreatorProfileIn(
+                famousProfile("1,234,567 followers", "modell")
+            )
+        )
+        assertNotNull(
+            FeedGuardPolicy.adultCreatorProfileIn(
+                listOf(
+                    "jane.doe", "256 ezer követő", "123 követés",
+                    "követés", "üzenet", "modell"
+                )
+            )
+        )
+    }
+
+    @Test
+    fun smallModelAndFamousNonModelStayOpen() {
+        assertNull(
+            FeedGuardPolicy.adultCreatorProfileIn(
+                famousProfile("99.9k followers", "fashion model | paris")
+            )
+        )
+        assertNull(
+            FeedGuardPolicy.adultCreatorProfileIn(
+                famousProfile("2.5m followers", "footballer | striker")
+            )
+        )
+        // "model" as a username fragment is not a model profile.
+        assertNull(
+            FeedGuardPolicy.adultCreatorProfileIn(
+                famousProfile("500k followers", "modeltrain enthusiast")
+            )
+        )
+    }
+
+    @Test
+    fun xxxCreatorMarkersBlock() {
+        assertNotNull(FeedGuardPolicy.adultCreatorProfileIn(profile("xxx creator")))
+        assertNotNull(FeedGuardPolicy.adultCreatorProfileIn(profile("fetish model")))
+        assertNotNull(FeedGuardPolicy.adultCreatorProfileIn(profile("playboy model")))
+    }
+
     @Test
     fun funnelComboNeedsAProfileScreen() {
         // Feed screen (no profile header): cues in different posts must not combine.
