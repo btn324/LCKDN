@@ -213,7 +213,7 @@ object FeedGuardPolicy {
         "nsfw creator", "spicy link", "spicy content", "exclusive content",
         "vip content", "vip access", "private pics", "private photos",
         "exclusive pics", "exclusive photos", "exclusive videos",
-        "uncensored content", "of link", "my of:", "adults only",
+        "uncensored content", "my of:", "adults only",
         "18+ only", "minors dni", "dni minors", "no minors",
         "xxx creator", "xxx model", "porn creator", "adult entertainment",
         "sex worker", "escort", "dominatrix", "fetish model",
@@ -259,9 +259,19 @@ object FeedGuardPolicy {
      * be read by accessibility — this catches the profile's own text funnel,
      * which is how these profiles advertise.
      */
+    /**
+     * "OF link" meaning an OnlyFans link, as a bio actually writes it: at the
+     * start of a node, or after "my". A bare substring search for "of link"
+     * also fires inside innocent text ("proof link", "kind of link"), which
+     * blocked all of Instagram — so this one marker is a pattern, not a
+     * substring.
+     */
+    private val OF_LINK = Regex("""(^|\bmy\s+)of\s+link\b""", RegexOption.MULTILINE)
+
     fun adultCreatorProfileIn(texts: List<String>): String? {
         val joined = texts.joinToString("\n")
         ADULT_CREATOR_MARKERS.firstOrNull { it in joined }?.let { return it }
+        if (texts.any { OF_LINK.containsMatchIn(it.trim()) }) return "of link"
         if (!isProfileScreen(texts)) return null
         val funnel = CREATOR_FUNNEL_CUES.firstOrNull { it in joined } ?: return null
         val cue = CREATOR_ADULT_CUES.firstOrNull { it in joined } ?: return null

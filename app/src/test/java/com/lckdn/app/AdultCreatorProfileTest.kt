@@ -139,4 +139,20 @@ class AdultCreatorProfileTest {
             )
         )
     }
+
+    @Test
+    fun innocentOfLinkPhrasesStayOpen() {
+        // Regression: bare substring "of link" fired inside innocent text
+        // and blocked all of Instagram (reported 2026-12-20).
+        assertNull(FeedGuardPolicy.adultCreatorProfileIn(profile("proof link in bio")))
+        assertNull(FeedGuardPolicy.adultCreatorProfileIn(profile("what kind of link is that")))
+        assertNull(FeedGuardPolicy.adultCreatorProfileIn(profile("copy of link below")))
+    }
+
+    @Test
+    fun onlyFansLinkBioStillBlocks() {
+        assertNotNull(FeedGuardPolicy.adultCreatorProfileIn(profile("of link in bio")))
+        assertNotNull(FeedGuardPolicy.adultCreatorProfileIn(profile("my of link below")))
+        assertNotNull(FeedGuardPolicy.adultCreatorProfileIn(profile("of link")))
+    }
 }
