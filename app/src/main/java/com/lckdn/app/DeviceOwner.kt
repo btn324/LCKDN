@@ -43,9 +43,11 @@ object DeviceOwner {
         restrict(dpm, c, UserManager.DISALLOW_CONFIG_VPN)
 
         try {
-            // Android's managed-device notice cannot be hidden, but it can
-            // name the owner instead of a generic "your organization".
-            dpm.setOrganizationName(admin, "Botond")
+            // Android's managed-device notice cannot be hidden, but the
+            // owner name in it can be blank-looking: zero-width spaces
+            // instead of a generic "your organization". (A truly empty name
+            // clears the setting and Android falls back to the generic text.)
+            dpm.setOrganizationName(admin, "\u200B\u200B")
         } catch (e: Exception) {
             Log.w(TAG, "setOrganizationName failed", e)
         }
