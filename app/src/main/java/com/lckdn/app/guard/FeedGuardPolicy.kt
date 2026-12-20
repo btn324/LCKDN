@@ -231,7 +231,7 @@ object FeedGuardPolicy {
 
     /** Adult cues that, beside a funnel cue on a profile, mark it adult-type. */
     private val CREATOR_ADULT_CUES = listOf(
-        "18+", "spicy", "uncensored", "minors", "bikini", "lingerie",
+        "18+", "spicy", "uncensored", "minors", "bikini", "lingerie", "xxx",
         "sexy", "thong", "🍑", "🥵", "💋", "😈"
     )
 

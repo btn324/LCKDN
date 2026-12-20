@@ -388,6 +388,42 @@ object Blocklist {
         return isExplicitContent(stripped)
     }
 
+    /**
+     * Words that, beside a bare "xxx" in the same feed node, make it adult
+     * advertising rather than incidental metadata (a song title, a caption).
+     */
+    private val xxxCorroborators = listOf(
+        "model", "creator", "girls", "content",
+        "pics", "photos", "link", "subscribe", "adult", "18+", "onlyfans",
+        "fansly", "dating", "singles", "near you"
+    ).map { fold(it) }
+
+    private val bareXxx = Regex("(?<![a-z0-9])xxx(?![a-z0-9])")
+
+    /**
+     * One visible feed-app node (Instagram / Facebook / Reddit / X ...),
+     * judged on its own. Same as [isExplicitContent] except for a bare
+     * "xxx": on its own it is incidental metadata as often as it is adult
+     * (it appears in song titles, which blocked all of Instagram), so it
+     * blocks only with an adult corroborator in the same node. "xxx model",
+     * "xxx girls", "xxx content", "xxxvideo" and every other strong term
+     * still block exactly as before, as do searches, addresses and domains
+     * containing xxx, and adult-creator profiles (FeedGuardPolicy).
+     */
+    fun isExplicitFeedContent(raw: String): Boolean {
+        var f = fold(decode(raw))
+        // A long caption/comment merely mentioning a gate label ("nsfw",
+        // "sensitive content") is a mention, not a badge: excuse only the
+        // label phrase, as on web pages. Short labels still block.
+        if (f.trim().length > PAGE_LABEL_MAX) {
+            for (label in pageGateLabels) f = f.replace(label, " ")
+        }
+        if (!bareXxx.containsMatchIn(f)) return isExplicitContent(f)
+        val stripped = bareXxx.replace(f, " ")
+        if (isExplicitContent(stripped)) return true
+        return xxxCorroborators.any { hasKeyword(f, it) }
+    }
+
     /** How many distinct, non-overlapping strong terms [raw] contains. */
     fun strongHitCount(raw: String): Int =
         nonOverlappingHits(fold(decode(raw)), strongCore, emptyList())

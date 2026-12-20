@@ -43,6 +43,13 @@ object DeviceOwner {
         restrict(dpm, c, UserManager.DISALLOW_CONFIG_VPN)
 
         try {
+            // Android's managed-device notice cannot be hidden, but it can
+            // name the owner instead of a generic "your organization".
+            dpm.setOrganizationName(admin, "Botond")
+        } catch (e: Exception) {
+            Log.w(TAG, "setOrganizationName failed", e)
+        }
+        try {
             dpm.setUninstallBlocked(admin, c.packageName, true)
         } catch (e: Exception) {
             Log.w(TAG, "setUninstallBlocked failed", e)

@@ -758,7 +758,7 @@ class GuardAccessibilityService : AccessibilityService() {
         }
         for (text in scan.texts) {
             val gate = FeedGuardPolicy.feedGateIn(text)
-            if (gate != null || Blocklist.isExplicitContent(text)) {
+            if (gate != null || Blocklist.isExplicitFeedContent(text)) {
                 blockPage(
                     getString(R.string.content_blocked),
                     "feed · $pkg · ${gate ?: Blocklist.explain(text)}"
