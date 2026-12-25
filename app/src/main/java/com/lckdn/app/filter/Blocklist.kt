@@ -410,8 +410,31 @@ object Blocklist {
      * still block exactly as before, as do searches, addresses and domains
      * containing xxx, and adult-creator profiles (FeedGuardPolicy).
      */
+    // Bare adult-platform names in a caption/comment/story are mentions
+    // ("lol she said onlyfans"), not a funnel. They only count beside a
+    // funnel cue in the same node; a profile bio is judged separately.
+    private val platformNames = listOf("onlyfans", "fansly")
+    private val platformCorroborators = listOf(
+        "link in bio", "link below", "subscribe", "dm for", "18+",
+        "onlyfans.com", "fansly.com", "my of", "of link"
+    )
+
     fun isExplicitFeedContent(raw: String): Boolean {
         var f = fold(decode(raw))
+        if (platformNames.any { it in f } && platformCorroborators.none { it in f }) {
+            for (name in platformNames) f = f.replace(name, " ")
+        }
+        // Same mention class: "erotic"/"erotica" alone in a caption, song
+        // or book title is a genre word, not explicit content (2026-12-25
+        // screenshot). Beside a corroborator it still blocks, and an
+        // "erotic model" profile is caught by the profile rule.
+        val eroticCorroborators = listOf(
+            "model", "content", "photos", "videos", "pics", "link in bio",
+            "subscribe", "18+", "nude", "sex", "adult", "nsfw"
+        )
+        if (("erotic" in f || "erotica" in f) && eroticCorroborators.none { it in f }) {
+            f = f.replace("erotica", " ").replace("erotic", " ")
+        }
         // A long caption/comment merely mentioning a gate label ("nsfw",
         // "sensitive content") is a mention, not a badge: excuse only the
         // label phrase, as on web pages. Short labels still block.

@@ -206,7 +206,7 @@ object FeedGuardPolicy {
      * fashion / fitness / influencer profiles and stay usable.
      */
     private val ADULT_CREATOR_MARKERS = listOf(
-        "🔞", "onlyfans", "only fans", "fansly", "manyvids", "chaturbate",
+        "🔞", "onlyfans", "fansly", "manyvids", "chaturbate",
         "stripchat", "camgirl", "cam girl", "pornstar", "porn star",
         "adult model", "adult creator", "adult content creator", "adult film",
         "adult actress", "adult actor", "erotic model", "nsfw model",
@@ -216,7 +216,7 @@ object FeedGuardPolicy {
         "uncensored content", "my of:", "adults only",
         "18+ only", "minors dni", "dni minors", "no minors",
         "xxx creator", "xxx model", "porn creator", "adult entertainment",
-        "sex worker", "escort", "dominatrix", "fetish model",
+        "sex worker", "dominatrix", "fetish model",
         "nude model", "playboy model", "onlyfans creator",
         "felnőtt modell", "felnott modell", "erotikus modell",
         "csak felnőtteknek", "csak felnottoknek", "kiskorúaknak tilos"
@@ -231,9 +231,22 @@ object FeedGuardPolicy {
 
     /** Adult cues that, beside a funnel cue on a profile, mark it adult-type. */
     private val CREATOR_ADULT_CUES = listOf(
-        "18+", "spicy", "uncensored", "minors", "bikini", "lingerie", "xxx",
+        "18+", "uncensored", "bikini", "lingerie",
         "sexy", "thong", "🍑", "🥵", "💋", "😈"
     )
+
+    /**
+     * Markers that are ordinary words, matched as patterns instead of plain
+     * substrings (the "of link" lesson): "escort" must not fire inside
+     * "escorted tours", spaced "only fans" must not fire in the innocent
+     * grammar "only fans of the band", and the "xxx" funnel cue must not
+     * fire inside the clothing size "xxxl". The intended forms — a bio
+     * saying "escort", "only fans 👇", or bare "xxx" beside a funnel cue —
+     * still block exactly as before.
+     */
+    private val ESCORT = Regex("""\bescorts?\b""")
+    private val ONLY_FANS_SPACED = Regex("""\bonly fans\b(?!\s+of\b)""")
+    private val BARE_XXX = Regex("""(?<![a-z0-9])xxx(?![a-z0-9])""")
 
     /** Instagram profile-header labels (English / Hungarian), as whole nodes. */
     private fun isProfileScreen(texts: List<String>): Boolean {
@@ -269,12 +282,20 @@ object FeedGuardPolicy {
     private val OF_LINK = Regex("""(^|\bmy\s+)of\s+link\b""", RegexOption.MULTILINE)
 
     fun adultCreatorProfileIn(texts: List<String>): String? {
+        // Profile markers only count on an actual profile screen. The same
+        // word in a story sticker, caption or comment on a harmless post is
+        // a mention, not a profile describing itself — blocking the whole
+        // app for it was a false block (2026-12-25 screenshot).
+        if (!isProfileScreen(texts)) return null
         val joined = texts.joinToString("\n")
         ADULT_CREATOR_MARKERS.firstOrNull { it in joined }?.let { return it }
+        if (ESCORT.containsMatchIn(joined)) return "escort"
+        if (ONLY_FANS_SPACED.containsMatchIn(joined)) return "only fans"
         if (texts.any { OF_LINK.containsMatchIn(it.trim()) }) return "of link"
-        if (!isProfileScreen(texts)) return null
         val funnel = CREATOR_FUNNEL_CUES.firstOrNull { it in joined } ?: return null
-        val cue = CREATOR_ADULT_CUES.firstOrNull { it in joined } ?: return null
+        val cue = CREATOR_ADULT_CUES.firstOrNull { it in joined }
+            ?: if (BARE_XXX.containsMatchIn(joined)) "xxx" else null
+            ?: return null
         return "$funnel + $cue"
     }
 

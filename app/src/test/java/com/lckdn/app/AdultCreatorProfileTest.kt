@@ -47,6 +47,24 @@ class AdultCreatorProfileTest {
     }
 
     @Test
+    fun bareSpicyAndMinorsProfilesStayOpen() {
+        assertNull(
+            FeedGuardPolicy.adultCreatorProfileIn(
+                profile("spicy recipes daily", "link in bio")
+            )
+        )
+        assertNull(
+            FeedGuardPolicy.adultCreatorProfileIn(
+                profile("protecting minors online", "resources link in bio")
+            )
+        )
+        // The adult phrasings still block.
+        assertNotNull(FeedGuardPolicy.adultCreatorProfileIn(profile("spicy link 👇")))
+        assertNotNull(FeedGuardPolicy.adultCreatorProfileIn(profile("minors dni")))
+        assertNotNull(FeedGuardPolicy.adultCreatorProfileIn(profile("no minors")))
+    }
+
+    @Test
     fun ordinaryModelProfileStaysOpen() {
         assertNull(
             FeedGuardPolicy.adultCreatorProfileIn(
@@ -150,9 +168,30 @@ class AdultCreatorProfileTest {
     }
 
     @Test
+    fun innocentSubstringPhrasesStayOpen() {
+        // Same substring class as "of link": ordinary words containing a
+        // marker must not block, while the marker itself still does.
+        assertNull(FeedGuardPolicy.adultCreatorProfileIn(profile("escorted tours daily", "link in bio")))
+        assertNull(FeedGuardPolicy.adultCreatorProfileIn(profile("sizes xs-xxxl", "link in bio")))
+        assertNull(
+            FeedGuardPolicy.adultCreatorProfileIn(
+                listOf("only fans of the band will get this joke")
+            )
+        )
+    }
+
+    @Test
+    fun patternedMarkersStillBlock() {
+        assertNotNull(FeedGuardPolicy.adultCreatorProfileIn(profile("escort | dm for rates")))
+        assertNotNull(FeedGuardPolicy.adultCreatorProfileIn(profile("only fans 👇")))
+        assertNotNull(FeedGuardPolicy.adultCreatorProfileIn(profile("xxx", "link in bio")))
+    }
+
+    @Test
     fun onlyFansLinkBioStillBlocks() {
         assertNotNull(FeedGuardPolicy.adultCreatorProfileIn(profile("of link in bio")))
         assertNotNull(FeedGuardPolicy.adultCreatorProfileIn(profile("my of link below")))
         assertNotNull(FeedGuardPolicy.adultCreatorProfileIn(profile("of link")))
     }
 }
+

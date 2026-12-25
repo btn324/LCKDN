@@ -13,8 +13,8 @@ android {
         applicationId = "com.lckdn.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 48
-        versionName = "1.8.5"
+        versionCode = 49
+        versionName = "1.8.6"
     }
 
     signingConfigs {

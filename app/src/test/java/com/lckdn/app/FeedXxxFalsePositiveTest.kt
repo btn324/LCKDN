@@ -29,7 +29,34 @@ class FeedXxxFalsePositiveTest {
         assertTrue(Blocklist.isExplicitFeedContent("xxx content, link in bio"))
         assertTrue(Blocklist.isExplicitFeedContent("xxx porn"))
         assertTrue(Blocklist.isExplicitFeedContent("xxxvideo"))
-        assertTrue(Blocklist.isExplicitFeedContent("onlyfans"))
+        assertTrue(Blocklist.isExplicitFeedContent("onlyfans link in bio"))
+        assertFalse(Blocklist.isExplicitFeedContent("erotic"))
+        assertFalse(Blocklist.isExplicitFeedContent("erotica book club, new chapter friday"))
+        assertTrue(Blocklist.isExplicitFeedContent("erotic model, link in bio"))
+        assertTrue(Blocklist.isExplicitFeedContent("erotica content 18+"))
+    }
+
+    @Test
+    fun platformNameMentionOnHarmlessPostStaysOpen() {
+        // 2026-12-25 screenshot: a harmless story/post blocked as
+        // "instagram profile · onlyfans" for a mere mention.
+        assertFalse(Blocklist.isExplicitFeedContent("onlyfans"))
+        assertFalse(Blocklist.isExplicitFeedContent("lol she really said onlyfans"))
+        assertFalse(Blocklist.isExplicitFeedContent("we talked about fansly in class"))
+        assertNull(
+            FeedGuardPolicy.adultCreatorProfileIn(
+                listOf("bitc...", "we are the people", "onlyfans", "send message")
+            )
+        )
+        // The same word in an actual profile bio still blocks.
+        assertNotNull(
+            FeedGuardPolicy.adultCreatorProfileIn(
+                listOf(
+                    "jane.doe", "56k followers", "123 following",
+                    "follow", "message", "onlyfans 👇"
+                )
+            )
+        )
     }
 
     @Test
