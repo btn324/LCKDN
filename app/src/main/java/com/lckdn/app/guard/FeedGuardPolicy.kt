@@ -303,6 +303,29 @@ object FeedGuardPolicy {
      * A Discord channel label such as "#nsfw-talk". A label in the channel list is
      * not content; entering an age-restricted channel still hits its age gate.
      */
+    /**
+     * A Discord NSFW server/channel, by its title node: a channel name
+     * ("#nsfw", "#18-plus-media") or a short server/channel title carrying
+     * an adult marker as a whole word. Sentences mentioning nsfw ("don't
+     * post nsfw here") are talk, not a server, and stay open. Requested
+     * stricter 2026-12-28: entering such a server/channel blocks.
+     */
+    private val DISCORD_NSFW_TITLE = Regex(
+        """^(#)?[a-z0-9 _\-]{0,40}\b(nsfw|18\+|18-plus|porn|hentai|xxx|adult-only|adults-only)\b[a-z0-9 _\-]{0,24}$"""
+    )
+
+    fun discordNsfwTitleIn(texts: List<String>): String? {
+        for (text in texts) {
+            val t = text.trim()
+            if (t.length > 48 || t.split(' ').size > 5) continue
+            if (t.contains("don't") || t.contains("dont") || t.contains("no nsfw") ||
+                t.contains("nsfw-free") || Regex("""\bsfw\b""").containsMatchIn(t)
+            ) continue
+            DISCORD_NSFW_TITLE.find(t)?.let { return "discord nsfw: $t" }
+        }
+        return null
+    }
+
     fun isChannelLabel(text: String): Boolean =
         text.trim().matches(Regex("^#[a-z0-9_-]+$"))
 }

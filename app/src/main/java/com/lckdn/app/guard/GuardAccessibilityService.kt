@@ -727,6 +727,12 @@ class GuardAccessibilityService : AccessibilityService() {
             // Chat (Instagram Direct, Discord, Messenger): normal conversation
             // stays usable. Only a precise age gate for the whole space, or a
             // clearly explicit message (adult link / two strong terms), closes it.
+            if (pkg == "com.discord") {
+                FeedGuardPolicy.discordNsfwTitleIn(scan.texts)?.let { title ->
+                    blockPage(getString(R.string.content_blocked), "chat · $pkg · $title")
+                    return
+                }
+            }
             FeedGuardPolicy.chatGateOnScreen(scan.texts)?.let { gate ->
                 blockPage(getString(R.string.content_blocked), "chat · $pkg · $gate")
                 return

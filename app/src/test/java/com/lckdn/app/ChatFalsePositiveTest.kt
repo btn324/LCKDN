@@ -6,6 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -157,5 +158,17 @@ class ChatFalsePositiveTest {
         assertTrue(FeedGuardPolicy.isChatViewId("com.instagram.android:id/direct_thread_title"))
         assertTrue(FeedGuardPolicy.isChannelLabel("#nsfw-talk"))
         assertFalse(FeedGuardPolicy.isChannelLabel("nsfw"))
+    }
+
+    @Test
+    fun discordNsfwServerTitlesBlockMentionsStayOpen() {
+        assertNotNull(FeedGuardPolicy.discordNsfwTitleIn(listOf("#nsfw")))
+        assertNotNull(FeedGuardPolicy.discordNsfwTitleIn(listOf("#18-plus-media")))
+        assertNotNull(FeedGuardPolicy.discordNsfwTitleIn(listOf("hentai haven")))
+        assertNotNull(FeedGuardPolicy.discordNsfwTitleIn(listOf("nsfw server")))
+        assertNull(FeedGuardPolicy.discordNsfwTitleIn(listOf("don't post nsfw here")))
+        assertNull(FeedGuardPolicy.discordNsfwTitleIn(listOf("please don't send nsfw stuff here")))
+        assertNull(FeedGuardPolicy.discordNsfwTitleIn(listOf("#general", "sfw only please")))
+        assertNull(FeedGuardPolicy.discordNsfwTitleIn(listOf("#homework-help")))
     }
 }
