@@ -170,5 +170,11 @@ class ChatFalsePositiveTest {
         assertNull(FeedGuardPolicy.discordNsfwTitleIn(listOf("please don't send nsfw stuff here")))
         assertNull(FeedGuardPolicy.discordNsfwTitleIn(listOf("#general", "sfw only please")))
         assertNull(FeedGuardPolicy.discordNsfwTitleIn(listOf("#homework-help")))
+        assertNotNull(FeedGuardPolicy.discordNsfwTitleIn(listOf("#lewd-posting")))
+        assertNotNull(FeedGuardPolicy.discordNsfwTitleIn(listOf("adult lounge")))
+        assertNotNull(FeedGuardPolicy.discordNsfwTitleIn(listOf("#nudes")))
+        assertNotNull(FeedGuardPolicy.discordNsfwTitleIn(listOf("erotica corner")))
+        assertNotNull(FeedGuardPolicy.discordNsfwTitleIn(listOf("#age-restricted")))
+        assertNull(FeedGuardPolicy.discordNsfwTitleIn(listOf("#sex-education-help".replace("sex-education", "biology"))))
     }
 }

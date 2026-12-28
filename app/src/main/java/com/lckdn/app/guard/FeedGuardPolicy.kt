@@ -311,7 +311,7 @@ object FeedGuardPolicy {
      * stricter 2026-12-28: entering such a server/channel blocks.
      */
     private val DISCORD_NSFW_TITLE = Regex(
-        """^(#)?[a-z0-9 _\-]{0,40}\b(nsfw|18\+|18-plus|porn|hentai|xxx|adult-only|adults-only)\b[a-z0-9 _\-]{0,24}$"""
+        """^(#)?[a-z0-9 _\-]{0,40}\b(nsfw|18\+|18-plus|porn|porno|hentai|xxx|adult|adults-only|adult-only|lewd|ecchi|erotic|erotica|fetish|bdsm|nude|nudes|nudity|sex|sexy|onlyfans|fansly|camgirl|cam-girl|rule34|gonewild|thicc|ahegao|futanari|age-restricted|korhataros)\b[a-z0-9 _\-]{0,24}$"""
     )
 
     fun discordNsfwTitleIn(texts: List<String>): String? {
