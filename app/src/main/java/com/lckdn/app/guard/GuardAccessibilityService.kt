@@ -381,16 +381,21 @@ class GuardAccessibilityService : AccessibilityService() {
         }
     }
 
+    private var watchdogTicks = 0
+
     private val watchdog = object : Runnable {
         override fun run() {
+            // The reconnect check runs every 200ms; the heavier housekeeping
+            // (policy re-assert, tile scrub) only every ~5s.
             Protection.ensureRunning(this@GuardAccessibilityService)
-            com.lckdn.app.DeviceOwner.syncAppsControl(this@GuardAccessibilityService)
-            scrubPowerTiles()
-            revertPowerSave()
-            Notifications.refreshStatusIfDue(this@GuardAccessibilityService)
-            if (SystemClock.uptimeMillis() - lastBrowserScan > 60_000) scanBrowsers()
-            // Check far more often while a battery-saver mode is on.
-            handler.postDelayed(this, 500L)
+            if (++watchdogTicks % 25 == 0) {
+                com.lckdn.app.DeviceOwner.syncAppsControl(this@GuardAccessibilityService)
+                scrubPowerTiles()
+                revertPowerSave()
+                Notifications.refreshStatusIfDue(this@GuardAccessibilityService)
+                if (SystemClock.uptimeMillis() - lastBrowserScan > 60_000) scanBrowsers()
+            }
+            handler.postDelayed(this, 200L)
         }
     }
 
@@ -441,7 +446,7 @@ class GuardAccessibilityService : AccessibilityService() {
         // just killed, the very next tap/scroll/window change restarts it, so
         // there is no usable unfiltered window to slip through.
         val t = SystemClock.uptimeMillis()
-        if (t - lastEnsure > 250L) {
+        if (t - lastEnsure > 100L) {
             lastEnsure = t
             Protection.ensureRunning(this)
         }

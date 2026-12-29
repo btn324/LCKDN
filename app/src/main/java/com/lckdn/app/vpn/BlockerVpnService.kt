@@ -303,7 +303,7 @@ class BlockerVpnService : VpnService() {
         super.onDestroy()
     }
 
-    /** One-second self-restart alarm; the receiver re-checks the locked state. */
+    /** Half-second self-restart alarm; the receiver re-checks the locked state. */
     private fun scheduleRestart() {
         try {
             val am = getSystemService(AlarmManager::class.java) ?: return
@@ -313,7 +313,7 @@ class BlockerVpnService : VpnService() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             am.setAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 1_000L, pi
+                AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 500L, pi
             )
         } catch (e: Exception) {
             Log.w(TAG, "scheduleRestart failed", e)

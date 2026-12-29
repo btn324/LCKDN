@@ -65,6 +65,9 @@ object Protection {
 
     /** Idempotent: brings the filter back if it should be running. */
     fun ensureRunning(c: Context) {
+        // Fast path: called on every accessibility event and every 200ms tick,
+        // so when the tunnel is up this must cost almost nothing.
+        if (BlockerVpnService.running) return
         if (!Prefs.isLocked(c)) return
         if (!isVpnPrepared(c)) {
             Notifications.interrupted(c)
