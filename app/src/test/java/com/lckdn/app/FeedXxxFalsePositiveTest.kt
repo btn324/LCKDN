@@ -78,6 +78,17 @@ class FeedXxxFalsePositiveTest {
     }
 
     @Test
+    fun reportedAdultDomainsBlockInnocentDomainsStayOpen() {
+        assertTrue(Blocklist.isAdultDomain("thisvid.com"))
+        assertTrue(Blocklist.isAdultDomain("www.thisvid.com"))
+        assertTrue(Blocklist.isAdultDomain("faphouse.com"))
+        assertTrue(Blocklist.isAdultDomain("fapvid.example.com"))
+        assertFalse(Blocklist.isAdultDomain("fapiao.com.cn"))
+        assertFalse(Blocklist.isAdultDomain("example.com"))
+        assertFalse(Blocklist.isAdultDomain("wikipedia.org"))
+    }
+
+    @Test
     fun xxxFunnelProfileStillBlocksRegularProfileStaysOpen() {
         val base = listOf(
             "jane.doe", "1,200 posts", "56k followers", "123 following",

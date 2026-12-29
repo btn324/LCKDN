@@ -18,7 +18,7 @@ object Blocklist {
         "spankbang.com", "onlyfans.com", "fansly.com", "chaturbate.com", "stripchat.com",
         "bongacams.com", "livejasmin.com", "cam4.com", "camsoda.com", "myfreecams.com",
         "eporner.com", "tnaflix.com", "beeg.com", "txxx.com", "hqporner.com", "porntrex.com",
-        "motherless.com", "e621.net", "nhentai.net", "hanime.tv", "f95zone.to", "literotica.com",
+        "motherless.com", "thisvid.com", "faphouse.com", "e621.net", "nhentai.net", "hanime.tv", "f95zone.to", "literotica.com",
         "imagefap.com", "fapello.com", "coomer.su", "coomer.party", "kemono.su", "kemono.party",
         "thothub.to", "noodlemagazine.com", "sxyprn.com", "daftsex.com", "heavy-r.com", "4tube.com",
         "fuq.com", "tube8.com", "drtuber.com", "sunporno.com", "hclips.com", "upornia.com",
@@ -84,7 +84,7 @@ object Blocklist {
         "porn", "porno", "xxx", "xvideo", "xnxx", "xhamster", "hentai", "nsfw", "onlyfans",
         "fansly", "chaturbate", "redtube", "youporn", "brazzers", "bangbros", "spankbang",
         "stripchat", "bongacams", "livejasmin", "camsoda", "myfreecams", "eporner", "rule34",
-        "nhentai", "motherless", "fapello", "thothub", "camgirl", "camwhore", "sexcam", "milf",
+        "nhentai", "motherless", "thisvid", "fapello", "thothub", "camgirl", "camwhore", "sexcam", "milf",
         "blowjob", "handjob", "deepthroat", "cumshot", "creampie", "gangbang", "bukkake", "footjob",
         "pussy", "boobs", "titties", "tits", "titty", "busty", "cleavage", "nipples", "nudes",
         "erotic", "erotica", "fetish", "bdsm", "jerkoff", "masturbat", "redgifs", "hanime",
@@ -245,6 +245,7 @@ object Blocklist {
         if (matchesSuffix(d, trustedSchoolDomains)) return false
         if (adultTlds.any { d.endsWith(it) }) return true
         if (matchesSuffix(d, adultDomains)) return true
+        if (d.split('.').any { it.startsWith("fap") && !it.startsWith("fapiao") }) return true
         return containsAdultKeyword(d)
     }
 

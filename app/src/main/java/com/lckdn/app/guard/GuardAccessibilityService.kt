@@ -135,7 +135,9 @@ class GuardAccessibilityService : AccessibilityService() {
             // Cloud-rendered / built-in-proxy browsers: pages load on a remote server, so the
             // phone's DNS filter never sees them.
             "com.cloudmosa.puffin", "com.cloudmosa.puffinFree", "com.cloudmosa.puffinIncognito",
-            "com.cloudmosa.puffinTV", "com.aloha.browser", "com.aloha.browser.lite"
+            "com.cloudmosa.puffinTV", "com.aloha.browser", "com.aloha.browser.lite",
+            // Built-in-VPN browser: its traffic never reaches the phone DNS filter.
+            "com.norton.neo"
         )
 
         /**
