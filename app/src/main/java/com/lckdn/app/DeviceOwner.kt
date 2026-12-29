@@ -41,6 +41,7 @@ object DeviceOwner {
         restrict(dpm, c, UserManager.DISALLOW_ADD_USER)
         // VPN settings are LCKDN's to control, not a bypass route.
         restrict(dpm, c, UserManager.DISALLOW_CONFIG_VPN)
+        syncAppsControl(c)
 
         try {
             // Android's managed-device notice cannot be hidden, but it can
@@ -62,6 +63,27 @@ object DeviceOwner {
             dpm.setAlwaysOnVpnPackage(admin, c.packageName, false)
         } catch (e: Exception) {
             Log.w(TAG, "setAlwaysOnVpnPackage failed", e)
+        }
+    }
+
+    /**
+     * While locked in, Android itself refuses app-info modifications (clear
+     * cache/data, force stop) in Settings and in the launcher/recents menu.
+     * Clearing LCKDN's cache from the recents menu killed the VPN service and
+     * left traffic unfiltered until the watchdog restarted it. The restriction
+     * is lifted again on a legitimate unlock so other apps stay manageable.
+     */
+    fun syncAppsControl(c: Context) {
+        val dpm = c.getSystemService(DevicePolicyManager::class.java) ?: return
+        if (!dpm.isDeviceOwnerApp(c.packageName)) return
+        try {
+            if (Prefs.isLocked(c)) {
+                dpm.addUserRestriction(Protection.adminComponent(c), UserManager.DISALLOW_APPS_CONTROL)
+            } else {
+                dpm.clearUserRestriction(Protection.adminComponent(c), UserManager.DISALLOW_APPS_CONTROL)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "syncAppsControl failed", e)
         }
     }
 

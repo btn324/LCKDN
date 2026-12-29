@@ -176,6 +176,15 @@ class GuardAccessibilityService : AccessibilityService() {
             "com.google.android.apps.nexuslauncher", "com.sec.android.app.launcher"
         )
 
+        /** Launchers: their recents long-press menu can clear an app's cache directly. */
+        val LAUNCHERS = setOf(
+            "com.miui.home", "com.mi.android.globallauncher",
+            "com.google.android.apps.nexuslauncher", "com.android.launcher3",
+            "com.sec.android.app.launcher", "com.oneplus.launcher",
+            "com.oppo.launcher", "com.coloros.launcher", "com.huawei.android.launcher",
+            "com.vivo.launcher", "com.bbk.launcher2"
+        )
+
         val SETTINGS = setOf(
             "com.android.settings", "com.android.settings.intelligence",
             "com.google.android.packageinstaller", "com.android.packageinstaller",
@@ -242,13 +251,14 @@ class GuardAccessibilityService : AccessibilityService() {
 
         val DANGER = listOf(
             // English
-            "force stop", "uninstall", "deactivate", "turn off", "clear storage", "clear data",
+            "force stop", "uninstall", "deactivate", "turn off", "clear storage", "clear data", "clear cache",
             "disconnect", "forget", "always-on", "stop lckdn", "use lckdn", "lckdn shortcut",
             "disable", "remove app", "app info",
             // Hungarian (accented and plain forms)
             "eltávolít", "eltavolit", "törlés", "torles", "letilt", "kikapcsol", "leállít",
             "leallit", "kényszerített leállítás", "kenyszeritett leallitas", "kényszerleállítás",
-            "adatok törlése", "adatok torlese", "tárhely törlése", "deaktivál", "deaktival",
+            "adatok törlése", "adatok torlese", "tárhely törlése", "gyorsítótár törlése", "cache törlése",
+            "deaktivál", "deaktival",
             "alkalmazás eltávolítása", "eltávolítása"
         )
 
@@ -374,12 +384,13 @@ class GuardAccessibilityService : AccessibilityService() {
     private val watchdog = object : Runnable {
         override fun run() {
             Protection.ensureRunning(this@GuardAccessibilityService)
+            com.lckdn.app.DeviceOwner.syncAppsControl(this@GuardAccessibilityService)
             scrubPowerTiles()
             revertPowerSave()
             Notifications.refreshStatusIfDue(this@GuardAccessibilityService)
             if (SystemClock.uptimeMillis() - lastBrowserScan > 60_000) scanBrowsers()
             // Check far more often while a battery-saver mode is on.
-            handler.postDelayed(this, if (Prefs.powerSaving(this@GuardAccessibilityService)) 2_000L else 10_000L)
+            handler.postDelayed(this, if (Prefs.powerSaving(this@GuardAccessibilityService)) 2_000L else 3_000L)
         }
     }
 
@@ -487,7 +498,7 @@ class GuardAccessibilityService : AccessibilityService() {
 
         // Uninstall / force-stop / deactivate screens must be reacted to on EVERY event with no
         // cooldown, otherwise they can be won by spamming the screen open faster than the guard.
-        val isTamper = pkg in SETTINGS || pkg in BYPASS_APPS || pkg in SPACE_APPS || pkg == VPN_DIALOGS
+        val isTamper = pkg in SETTINGS || pkg in LAUNCHERS || pkg in BYPASS_APPS || pkg in SPACE_APPS || pkg == VPN_DIALOGS
 
         val now = SystemClock.uptimeMillis()
         val frequent = event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED ||
@@ -569,6 +580,8 @@ class GuardAccessibilityService : AccessibilityService() {
                 }
 
                 rootPkg in SETTINGS -> checkTamper(root)
+
+                rootPkg in LAUNCHERS -> checkLauncherTamper(root)
             }
         } catch (_: Exception) {
             // The view tree can change under us; just wait for the next event.
@@ -634,7 +647,7 @@ class GuardAccessibilityService : AccessibilityService() {
     private fun isInteresting(pkg: String) =
         pkg == YOUTUBE || pkg == INSTAGRAM || pkg == VPN_DIALOGS || pkg in TIKTOK ||
             pkg in FACEBOOK || pkg in FEED_APPS || pkg in SOCIAL_APPS || pkg in BYPASS_APPS ||
-            pkg in SETTINGS || pkg in SPACE_APPS || isBrowser(pkg)
+            pkg in SETTINGS || pkg in LAUNCHERS || pkg in SPACE_APPS || isBrowser(pkg)
 
     /** Known browsers, every app that opens web links like a browser, and anything named "browser". */
     private fun isBrowser(pkg: String) =
@@ -1118,6 +1131,19 @@ class GuardAccessibilityService : AccessibilityService() {
             otherBrowsers = found
         } catch (_: Exception) {
         }
+    }
+
+    /**
+     * The recents long-press menu can clear LCKDN's cache without ever opening
+     * Settings, which kills the VPN service. If that menu is up for LCKDN,
+     * leave immediately. Other apps' menus and the plain recents list stay open.
+     */
+    private fun checkLauncherTamper(root: AccessibilityNodeInfo) {
+        if (!TamperPolicy.isClearTamper(collectText(root))) return
+        lastAction = SystemClock.uptimeMillis()
+        performGlobalAction(GLOBAL_ACTION_BACK)
+        performGlobalAction(GLOBAL_ACTION_HOME)
+        toast(getString(R.string.tamper_blocked))
     }
 
     private fun checkTamper(root: AccessibilityNodeInfo) {

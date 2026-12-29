@@ -50,12 +50,14 @@ object Protection {
 
     fun lock(c: Context) {
         Prefs.setLocked(c, true)
+        DeviceOwner.syncAppsControl(c)
         Prefs.clearUnlock(c)
         ensureRunning(c)
     }
 
     fun release(c: Context) {
         Prefs.setLocked(c, false)
+        DeviceOwner.syncAppsControl(c)
         Prefs.clearUnlock(c)
         BlockerVpnService.stop(c)
         Notifications.clearInterrupted(c)
