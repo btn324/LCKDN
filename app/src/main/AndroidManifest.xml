@@ -105,6 +105,10 @@
         </receiver>
 
         <receiver
+            android:name=".VpnRestartReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".QuoteReceiver"
             android:exported="false" />
 

@@ -390,7 +390,7 @@ class GuardAccessibilityService : AccessibilityService() {
             Notifications.refreshStatusIfDue(this@GuardAccessibilityService)
             if (SystemClock.uptimeMillis() - lastBrowserScan > 60_000) scanBrowsers()
             // Check far more often while a battery-saver mode is on.
-            handler.postDelayed(this, if (Prefs.powerSaving(this@GuardAccessibilityService)) 2_000L else 3_000L)
+            handler.postDelayed(this, 500L)
         }
     }
 
@@ -433,8 +433,18 @@ class GuardAccessibilityService : AccessibilityService() {
         censor?.hide()
     }
 
+    private var lastEnsure = 0L
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
+        // Any interaction at all re-checks the filter (throttled): if the VPN was
+        // just killed, the very next tap/scroll/window change restarts it, so
+        // there is no usable unfiltered window to slip through.
+        val t = SystemClock.uptimeMillis()
+        if (t - lastEnsure > 250L) {
+            lastEnsure = t
+            Protection.ensureRunning(this)
+        }
         if (!Prefs.isLocked(this)) {
             cover?.hide()
             return

@@ -1,5 +1,6 @@
 package com.lckdn.app.vpn
 
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
@@ -287,13 +288,35 @@ class BlockerVpnService : VpnService() {
 
     override fun onRevoke() {
         shutdown()
-        if (Prefs.isLocked(this)) Notifications.interrupted(this)
+        if (Prefs.isLocked(this)) {
+            scheduleRestart()
+            Notifications.interrupted(this)
+        }
         stopForeground(Service.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     override fun onDestroy() {
         shutdown()
+        // Killed while locked in (cache clear, OEM cleaner): come straight back.
+        if (Prefs.isLocked(this)) scheduleRestart()
         super.onDestroy()
+    }
+
+    /** One-second self-restart alarm; the receiver re-checks the locked state. */
+    private fun scheduleRestart() {
+        try {
+            val am = getSystemService(AlarmManager::class.java) ?: return
+            val pi = PendingIntent.getBroadcast(
+                this, 7,
+                Intent(this, com.lckdn.app.VpnRestartReceiver::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            am.setAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 1_000L, pi
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "scheduleRestart failed", e)
+        }
     }
 }
