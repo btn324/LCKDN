@@ -1,7 +1,11 @@
 package com.lckdn.app
 
+import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
 import android.content.Context
+import android.content.RestrictionsManager
 import android.content.SharedPreferences
+import android.os.Bundle
 import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
@@ -27,7 +31,54 @@ object Prefs {
     private fun sp(c: Context): SharedPreferences =
         c.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
-    fun isLocked(c: Context): Boolean = sp(c).getBoolean(LOCKED, false)
+    /**
+     * The lock state also lives in the Device Owner application restrictions,
+     * which Android stores in the system — clearing LCKDN's cache/data from
+     * recents wipes SharedPreferences but NOT the restrictions, so a data
+     * clear can no longer fake an unlock (which used to stop the VPN from
+     * reconnecting and lift the app-control restriction). The system copy
+     * wins whenever it exists; the prefs copy is restored from it.
+     */
+    @Volatile private var lockedCache: Boolean? = null
+    @Volatile private var lockedCacheAt = 0L
+
+    private fun restrictionLocked(c: Context): Boolean? = try {
+        val rm = c.applicationContext.getSystemService(RestrictionsManager::class.java)
+        val b = rm?.applicationRestrictions
+        if (b != null && b.containsKey(LOCKED)) b.getBoolean(LOCKED) else null
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun writeRestrictionLocked(c: Context, locked: Boolean) {
+        try {
+            val dpm = c.applicationContext.getSystemService(DevicePolicyManager::class.java) ?: return
+            if (!dpm.isDeviceOwnerApp(c.packageName)) return
+            val b = Bundle().apply { putBoolean(LOCKED, locked) }
+            dpm.setApplicationRestrictions(
+                ComponentName(c.applicationContext, AdminReceiver::class.java), c.packageName, b
+            )
+        } catch (_: Exception) {
+        }
+    }
+
+    fun isLocked(c: Context): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        lockedCache?.let { if (now - lockedCacheAt < 2_000) return it }
+        val fromSystem = restrictionLocked(c)
+        val prefs = sp(c).getBoolean(LOCKED, false)
+        val locked = fromSystem ?: prefs
+        if (fromSystem != null && fromSystem != prefs) {
+            // App data was cleared while locked (or unlocked): restore prefs.
+            sp(c).edit().putBoolean(LOCKED, fromSystem).commit()
+        } else if (fromSystem == null && prefs) {
+            // First run after updating: migrate the existing lock to the system copy.
+            writeRestrictionLocked(c, true)
+        }
+        lockedCache = locked
+        lockedCacheAt = now
+        return locked
+    }
 
     fun lockedSince(c: Context): Long = sp(c).getLong(LOCKED_SINCE, 0L)
 
@@ -36,6 +87,9 @@ object Prefs {
             .putBoolean(LOCKED, locked)
             .putLong(LOCKED_SINCE, if (locked) System.currentTimeMillis() else 0L)
             .commit()
+        writeRestrictionLocked(c, locked)
+        lockedCache = locked
+        lockedCacheAt = SystemClock.elapsedRealtime()
     }
 
     /** While a battery-saver mode is on and LCKDN is locked in, every optional filter is forced on. */
