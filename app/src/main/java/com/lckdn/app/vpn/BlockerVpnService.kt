@@ -91,7 +91,7 @@ class BlockerVpnService : VpnService() {
     private var output: FileOutputStream? = null
     private var worker: Thread? = null
     private val writeLock = Any()
-    private var pool: ExecutorService = Executors.newFixedThreadPool(8)
+    private var pool: ExecutorService = Executors.newFixedThreadPool(4)
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
@@ -163,7 +163,7 @@ class BlockerVpnService : VpnService() {
             stopSelf()
             return
         }
-        if (pool.isShutdown) pool = Executors.newFixedThreadPool(8)
+        if (pool.isShutdown) pool = Executors.newFixedThreadPool(4)
         tun = iface
         output = FileOutputStream(iface.fileDescriptor)
         val gen = ++generation
@@ -174,7 +174,7 @@ class BlockerVpnService : VpnService() {
 
     private fun readLoop(iface: ParcelFileDescriptor, gen: Int) {
         val input = FileInputStream(iface.fileDescriptor)
-        val buf = ByteArray(32767)
+        val buf = ByteArray(4096)
         try {
             while (running && generation == gen) {
                 val n = input.read(buf)

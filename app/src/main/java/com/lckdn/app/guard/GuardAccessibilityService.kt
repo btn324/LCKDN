@@ -388,14 +388,14 @@ class GuardAccessibilityService : AccessibilityService() {
             // The reconnect check runs every 200ms; the heavier housekeeping
             // (policy re-assert, tile scrub) only every ~5s.
             Protection.ensureRunning(this@GuardAccessibilityService)
-            if (++watchdogTicks % 25 == 0) {
+            if (++watchdogTicks % 10 == 0) {
                 com.lckdn.app.DeviceOwner.syncAppsControl(this@GuardAccessibilityService)
                 scrubPowerTiles()
                 revertPowerSave()
                 Notifications.refreshStatusIfDue(this@GuardAccessibilityService)
                 if (SystemClock.uptimeMillis() - lastBrowserScan > 60_000) scanBrowsers()
             }
-            handler.postDelayed(this, 200L)
+            handler.postDelayed(this, 500L)
         }
     }
 
@@ -446,7 +446,7 @@ class GuardAccessibilityService : AccessibilityService() {
         // just killed, the very next tap/scroll/window change restarts it, so
         // there is no usable unfiltered window to slip through.
         val t = SystemClock.uptimeMillis()
-        if (t - lastEnsure > 100L) {
+        if (t - lastEnsure > 250L) {
             lastEnsure = t
             Protection.ensureRunning(this)
         }
@@ -523,8 +523,8 @@ class GuardAccessibilityService : AccessibilityService() {
             // often, so they are checked less frequently than other apps.
             val gap = when {
                 pkg in FIREFOX -> 1000L
-                isBrowser(pkg) -> 600L
-                else -> 150L
+                isBrowser(pkg) -> 800L
+                else -> 300L
             }
             if (now - (lastCheck[pkg] ?: 0L) < gap) return
             lastCheck[pkg] = now
@@ -691,7 +691,7 @@ class GuardAccessibilityService : AccessibilityService() {
         val stack = ArrayDeque<AccessibilityNodeInfo>()
         stack.addLast(root)
         var seen = 0
-        while (stack.isNotEmpty() && seen < 1200) {
+        while (stack.isNotEmpty() && seen < 600) {
             val node = stack.removeLast()
             seen++
             if (node.isVisibleToUser) {

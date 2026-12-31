@@ -218,13 +218,21 @@ object Blocklist {
         "evadav.com", "notix.io", "monetag.com", "galaksion.com", "admaven.com", "ad-maven.com"
     )
 
+    // Verdict cache: the same domains are looked up constantly, and the
+    // keyword scan behind isAdultDomain is the priciest thing the DNS path
+    // does. Capped; cleared wholesale when full (verdicts are cheap to redo).
+    private val domainVerdicts = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
     fun isBlockedDomain(domain: String, blockAds: Boolean): Boolean {
         val d = domain.trimEnd('.').lowercase()
         if (d.isEmpty()) return false
-        if (matchesSuffix(d, bypassDomains)) return true
-        if (isAdultDomain(d)) return true
-        if (blockAds && matchesSuffix(d, adDomains)) return true
-        return false
+        val key = if (blockAds) d else "$d|noads"
+        domainVerdicts[key]?.let { return it }
+        val verdict = matchesSuffix(d, bypassDomains) || isAdultDomain(d) ||
+            (blockAds && matchesSuffix(d, adDomains))
+        if (domainVerdicts.size > 4096) domainVerdicts.clear()
+        domainVerdicts[key] = verdict
+        return verdict
     }
 
     /**
