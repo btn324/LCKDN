@@ -49,6 +49,17 @@ object TamperPolicy {
      * kills LCKDN and disconnects the VPN, so the button gets covered while
      * locked. Android/HyperOS offers no way to remove the button itself.
      */
+    /** Android's disconnected always-on VPN notification (EN/HU). */
+    val VPN_DISCONNECTED_TERMS = listOf(
+        "disconnected from always-on vpn", "always-on vpn isn't connected",
+        "always-on vpn is not connected", "change network or vpn settings",
+        "leválasztva az állandó vpn", "állandó vpn nincs csatlakoztatva",
+        "hálózati vagy vpn-beállítások módosítása"
+    )
+
+    fun isVpnDisconnectedNotification(screenTextLowercase: String): Boolean =
+        VPN_DISCONNECTED_TERMS.any { screenTextLowercase.contains(it) }
+
     fun isRecentsScreen(screenTextLowercase: String): Boolean {
         if (CLEAR_ALL_TERMS.any { screenTextLowercase.contains(it) }) return true
         val ramLine = screenTextLowercase.contains("gb") &&

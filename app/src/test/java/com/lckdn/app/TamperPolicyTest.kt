@@ -31,6 +31,16 @@ class TamperPolicyTest {
     }
 
     @Test
+    fun vpnDisconnectedNotificationDetected() {
+        assertTrue(
+            TamperPolicy.isVpnDisconnectedNotification(
+                "android system\ndisconnected from always-on vpn\nchange network or vpn settings"
+            )
+        )
+        assertFalse(TamperPolicy.isVpnDisconnectedNotification("lckdn\nlocked in"))
+    }
+
+    @Test
     fun otherAppsAndNormalScreensStayOpen() {
         // LCKDN's icon/name alone (home screen, recents card) is fine.
         assertFalse(TamperPolicy.isClearTamper("lckdn\nclock\ncamera"))

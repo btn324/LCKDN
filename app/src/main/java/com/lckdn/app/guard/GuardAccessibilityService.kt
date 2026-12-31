@@ -506,6 +506,7 @@ class GuardAccessibilityService : AccessibilityService() {
                 return
             }
             checkShadeTiles()
+            checkVpnDisconnectedNotification()
             checkNotificationShade()
             return
         }
@@ -1079,6 +1080,33 @@ class GuardAccessibilityService : AccessibilityService() {
      * The notification shade: long-pressing or swiping LCKDN's notification offers to turn its
      * notifications off (which lets the phone kill the filter). Close those controls.
      */
+    private var lastVpnNotifAction = 0L
+
+    /**
+     * Android's "Disconnected from always-on VPN" notification: pressing or
+     * holding it fast opens VPN settings and delays reconnection. It cannot
+     * be made unpressable or hidden (it is the system's, incl. on the lock
+     * screen, where no overlay can sit), so the moment it is visible while
+     * locked the filter reconnects immediately (no throttle) and the shade
+     * is closed, so a press/hold has nothing to hold onto.
+     */
+    private fun checkVpnDisconnectedNotification() {
+        try {
+            val root = rootInActiveWindow ?: return
+            if (root.packageName?.toString() != SYSTEM_UI) return
+            val text = collectText(root, limit = 400)
+            if (!TamperPolicy.isVpnDisconnectedNotification(text)) return
+            Protection.ensureRunning(this)
+            val now = SystemClock.uptimeMillis()
+            if (now - lastVpnNotifAction > 1_000) {
+                lastVpnNotifAction = now
+                lastAction = now
+                performGlobalAction(GLOBAL_ACTION_BACK)
+            }
+        } catch (_: Exception) {
+        }
+    }
+
     private fun checkNotificationShade() {
         val now = SystemClock.uptimeMillis()
         if (now - (lastCheck[SYSTEM_UI] ?: 0L) < 200) return
