@@ -14,14 +14,25 @@ object TamperPolicy {
      * DISALLOW_APPS_CONTROL is the primary block; this covers normal installs).
      */
     val CLEAR_TERMS = listOf(
-        "clear cache", "clear data", "clear storage",
-        // Hungarian (accented and plain forms)
+        "clear cache", "clear data", "clear storage", "clean cache",
+        "clear app cache", "clear app data",
+        // Hungarian (accented and plain forms; HyperOS uses "ürítése" too)
         "gyorsítótár törlése", "gyorsitotar torlese", "cache törlése", "cache torlese",
-        "adatok törlése", "adatok torlese", "tárhely törlése", "tarhely torlese"
+        "adatok törlése", "adatok torlese", "tárhely törlése", "tarhely torlese",
+        "gyorsítótár ürítése", "gyorsitotar uritese", "cache ürítése", "cache uritese",
+        "adatok ürítése", "adatok uritese", "tárhely ürítése", "tarhely uritese",
+        "gyorsítótár ürítés", "cache ürítés"
     )
 
-    /** True when a screen names LCKDN together with a cache/data-clearing action. */
+    /**
+     * True when a launcher/recents screen shows a cache/data-clearing action.
+     * The app name is NOT required: HyperOS's recents long-press menu does not
+     * always expose "LCKDN" as text, and that gap let the clear-cache bypass
+     * through (2026-12-31). This only runs in launcher packages while locked,
+     * so the cost is that clearing ANY app's cache from recents is closed
+     * while locked in — Settings app-info remains the route for other apps
+     * once unlocked.
+     */
     fun isClearTamper(screenTextLowercase: String): Boolean =
-        screenTextLowercase.contains("lckdn") &&
-            CLEAR_TERMS.any { screenTextLowercase.contains(it) }
+        CLEAR_TERMS.any { screenTextLowercase.contains(it) }
 }

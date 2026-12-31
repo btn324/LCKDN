@@ -63,16 +63,46 @@ object Protection {
         Notifications.clearInterrupted(c)
     }
 
+    /**
+     * Best-effort self-repair of the accessibility guard: clearing app data
+     * can switch it off, and a dead guard means no watchdog. Writing the
+     * secure setting needs the one-time adb grant (WRITE_SECURE_SETTINGS);
+     * without it this silently does nothing.
+     */
+    fun tryReenableAccessibility(c: Context) {
+        if (isAccessibilityEnabled(c)) return
+        try {
+            val me = ComponentName(c, GuardAccessibilityService::class.java).flattenToString()
+            val current = Settings.Secure.getString(
+                c.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+            ).orEmpty()
+            val services = (current.split(':').filter { it.isNotBlank() } + me)
+                .distinct().joinToString(":")
+            Settings.Secure.putString(
+                c.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, services
+            )
+            Settings.Secure.putInt(c.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
+        } catch (_: Exception) {
+        }
+    }
+
     /** Idempotent: brings the filter back if it should be running. */
     fun ensureRunning(c: Context) {
         // Fast path: called on every accessibility event and every 200ms tick,
         // so when the tunnel is up this must cost almost nothing.
         if (BlockerVpnService.running) return
         if (!Prefs.isLocked(c)) return
-        if (!isVpnPrepared(c)) {
+        // Re-assert every Device Owner policy (always-on VPN, apps-control
+        // restriction) and repair the guard, so a cache/data clear that
+        // killed the service is undone by the first thing that runs again.
+        DeviceOwner.applyRestrictions(c)
+        tryReenableAccessibility(c)
+        if (!isVpnPrepared(c) && !DeviceOwner.isDeviceOwner(c)) {
             Notifications.interrupted(c)
             return
         }
+        // As Device Owner with always-on set, consent is implicit: start even
+        // if prepare() asks, e.g. after a data clear revoked the profile.
         if (!BlockerVpnService.running) BlockerVpnService.start(c)
         if (isAccessibilityEnabled(c)) Notifications.clearInterrupted(c) else Notifications.interrupted(c)
     }

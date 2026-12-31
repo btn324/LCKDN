@@ -15,9 +15,15 @@ class TamperPolicyTest {
     }
 
     @Test
+    fun recentsClearMenuWithoutAppNameBlocks() {
+        // HyperOS recents menu may not expose the app name as text.
+        assertTrue(TamperPolicy.isClearTamper("clear cache\napp info"))
+        assertTrue(TamperPolicy.isClearTamper("gyorsítótár ürítése"))
+        assertTrue(TamperPolicy.isClearTamper("cache ürítése\nalkalmazásinfó"))
+    }
+
+    @Test
     fun otherAppsAndNormalScreensStayOpen() {
-        // Clearing another app's cache is not LCKDN tampering.
-        assertFalse(TamperPolicy.isClearTamper("chrome\nclear cache\napp info"))
         // LCKDN's icon/name alone (home screen, recents card) is fine.
         assertFalse(TamperPolicy.isClearTamper("lckdn\nclock\ncamera"))
         assertFalse(TamperPolicy.isClearTamper(""))
