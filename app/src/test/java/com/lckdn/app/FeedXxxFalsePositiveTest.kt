@@ -72,6 +72,23 @@ class FeedXxxFalsePositiveTest {
     }
 
     @Test
+    fun xxxInLongInstagramDescriptionStaysOpen() {
+        // 2026-12-31 screenshot: random whole-app block, trigger "!xxx, xxx".
+        // A long IG content description mentioning xxx beside everyday words
+        // (link/photos/content/model) is incidental, not adult advertising.
+        assertFalse(
+            Blocklist.isExplicitFeedContent(
+                "photo by someone. may be an image of text that says xxx. " +
+                    "link in comments, more photos on the profile, fashion model content"
+            )
+        )
+        assertFalse(Blocklist.isExplicitFeedContent("xxx · original audio · creator"))
+        // Adult-advertising phrasing still blocks.
+        assertTrue(Blocklist.isExplicitFeedContent("xxx photos, link in bio"))
+        assertTrue(Blocklist.isExplicitFeedContent("xxx creator 18+"))
+    }
+
+    @Test
     fun searchesAndDomainsWithXxxStillBlock() {
         assertTrue(Blocklist.isExplicitText("xxx"))
         assertTrue(Blocklist.isAdultDomain("example.xxx"))

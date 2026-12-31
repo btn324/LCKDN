@@ -393,10 +393,16 @@ object Blocklist {
      * Words that, beside a bare "xxx" in the same feed node, make it adult
      * advertising rather than incidental metadata (a song title, a caption).
      */
+    // Phrases, not single generic words: an Instagram node is often a long
+    // content description ("Photo by ... May be an image of text that says
+    // 'xxx' ... link ... photos"), and a bare "xxx" beside an everyday word
+    // like link/content/photos/model somewhere in it blocked the whole app
+    // at random (2026-12-31 screenshot: feed · instagram · !xxx). Only
+    // adult-advertising phrasing counts now.
     private val xxxCorroborators = listOf(
-        "model", "creator", "girls", "content",
-        "pics", "photos", "link", "subscribe", "adult", "18+", "onlyfans",
-        "fansly", "dating", "singles", "near you"
+        "xxx model", "xxx creator", "xxx girls", "xxx content", "xxx pics",
+        "xxx photos", "xxx videos", "xxx near you", "link in bio",
+        "subscribe", "18+", "onlyfans", "fansly", "adult content"
     ).map { fold(it) }
 
     private val bareXxx = Regex("(?<![a-z0-9])xxx(?![a-z0-9])")
