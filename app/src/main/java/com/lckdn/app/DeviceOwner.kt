@@ -2,6 +2,7 @@ package com.lckdn.app
 
 import android.app.admin.DevicePolicyManager
 import android.content.Context
+import android.os.Build
 import android.os.UserManager
 import android.util.Log
 
@@ -76,14 +77,31 @@ object DeviceOwner {
     fun syncAppsControl(c: Context) {
         val dpm = c.getSystemService(DevicePolicyManager::class.java) ?: return
         if (!dpm.isDeviceOwnerApp(c.packageName)) return
+        val admin = Protection.adminComponent(c)
+        val locked = Prefs.isLocked(c)
         try {
-            if (Prefs.isLocked(c)) {
-                dpm.addUserRestriction(Protection.adminComponent(c), UserManager.DISALLOW_APPS_CONTROL)
+            if (locked) {
+                dpm.addUserRestriction(admin, UserManager.DISALLOW_APPS_CONTROL)
             } else {
-                dpm.clearUserRestriction(Protection.adminComponent(c), UserManager.DISALLOW_APPS_CONTROL)
+                dpm.clearUserRestriction(admin, UserManager.DISALLOW_APPS_CONTROL)
             }
         } catch (e: Exception) {
             Log.w(TAG, "syncAppsControl failed", e)
+        }
+        // The per-package kill switch, stronger than the user restriction
+        // (which HyperOS's recents clear-cache ignored): while locked, Android
+        // itself disables force-stop / clear data / clear cache / disable for
+        // LCKDN in Settings and app-info. If the service can never be stopped
+        // that way, the VPN never disconnects and Android's "Disconnected
+        // from always-on VPN" notification never appears. Lifted on unlock.
+        if (Build.VERSION.SDK_INT >= 30) {
+            try {
+                dpm.setUserControlDisabledPackages(
+                    admin, if (locked) listOf(c.packageName) else emptyList()
+                )
+            } catch (e: Exception) {
+                Log.w(TAG, "setUserControlDisabledPackages failed", e)
+            }
         }
     }
 
