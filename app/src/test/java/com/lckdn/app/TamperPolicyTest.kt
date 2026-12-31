@@ -23,6 +23,14 @@ class TamperPolicyTest {
     }
 
     @Test
+    fun recentsClearAllScreenDetected() {
+        assertTrue(TamperPolicy.isRecentsScreen("settings\n6.6gb of 12gb available"))
+        assertTrue(TamperPolicy.isRecentsScreen("clear all"))
+        assertTrue(TamperPolicy.isRecentsScreen("összes bezárása"))
+        assertFalse(TamperPolicy.isRecentsScreen("clock\ncamera\nsettings"))
+    }
+
+    @Test
     fun otherAppsAndNormalScreensStayOpen() {
         // LCKDN's icon/name alone (home screen, recents card) is fine.
         assertFalse(TamperPolicy.isClearTamper("lckdn\nclock\ncamera"))

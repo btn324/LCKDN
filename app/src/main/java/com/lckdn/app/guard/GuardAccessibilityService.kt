@@ -298,6 +298,7 @@ class GuardAccessibilityService : AccessibilityService() {
     /** Covers only LCKDN's own row on autostart / battery lists, so other apps stay settable. */
     private var rowCover: TabCover? = null
     private var editCover: TabCover? = null
+    private var clearAllCover: TabCover? = null
     private val lastCheck = HashMap<String, Long>()
     private var lastAction = 0L
 
@@ -405,6 +406,7 @@ class GuardAccessibilityService : AccessibilityService() {
         censor = CensorOverlay(this)
         rowCover = TabCover(this)
         editCover = TabCover(this)
+        clearAllCover = TabCover(this)
         try {
             registerReceiver(powerSaveReceiver, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED))
         } catch (_: Exception) {
@@ -427,6 +429,7 @@ class GuardAccessibilityService : AccessibilityService() {
         }
         cover?.hide()
         editCover?.hide()
+        clearAllCover?.hide()
         censor?.hide()
         rowCover?.hide()
         super.onDestroy()
@@ -474,6 +477,7 @@ class GuardAccessibilityService : AccessibilityService() {
             if (front != null && front != rowCovered) rowCover?.hide()
         }
 
+        if (pkg !in LAUNCHERS) clearAllCover?.hide()
         if (pkg == packageName) return
         if (pkg != SYSTEM_UI && isPowerSaveWindow(pkg, event)) {
             // No cooldown, no text needed: the window's own name gives it away.
@@ -1154,11 +1158,44 @@ class GuardAccessibilityService : AccessibilityService() {
      * leave immediately. Other apps' menus and the plain recents list stay open.
      */
     private fun checkLauncherTamper(root: AccessibilityNodeInfo) {
-        if (!TamperPolicy.isClearTamper(collectText(root))) return
-        lastAction = SystemClock.uptimeMillis()
-        performGlobalAction(GLOBAL_ACTION_BACK)
-        performGlobalAction(GLOBAL_ACTION_HOME)
-        toast(getString(R.string.tamper_blocked))
+        val text = collectText(root)
+        if (TamperPolicy.isClearTamper(text)) {
+            lastAction = SystemClock.uptimeMillis()
+            performGlobalAction(GLOBAL_ACTION_BACK)
+            performGlobalAction(GLOBAL_ACTION_HOME)
+            toast(getString(R.string.tamper_blocked))
+            return
+        }
+        // Recents list: cover the clear-all X at the bottom so it cannot be
+        // pressed while locked — pressing it kills LCKDN and disconnects the
+        // VPN (the "Disconnected from always-on VPN" notification). HyperOS
+        // gives no way to remove the button, so an invisible tap-eating cover
+        // sits exactly over it; the rest of recents stays usable.
+        if (TamperPolicy.isRecentsScreen(text)) {
+            val dm = resources.displayMetrics
+            val w = dm.widthPixels
+            val h = dm.heightPixels
+            val bounds = findClearAllBounds(root) ?: Rect(
+                (w * 0.32f).toInt(), (h * 0.86f).toInt(),
+                (w * 0.68f).toInt(), h
+            )
+            clearAllCover?.show(root.packageName?.toString() ?: "launcher", bounds, 0xFF000000.toInt())
+        } else {
+            clearAllCover?.hide()
+        }
+    }
+
+    /** Exact bounds of the recents clear-all button, if its label is exposed. */
+    private fun findClearAllBounds(root: AccessibilityNodeInfo): Rect? {
+        for (term in TamperPolicy.CLEAR_ALL_TERMS) {
+            for (node in root.findAccessibilityNodeInfosByText(term).orEmpty()) {
+                if (!node.isVisibleToUser) continue
+                val r = Rect()
+                node.getBoundsInScreen(r)
+                if (!r.isEmpty) return r
+            }
+        }
+        return null
     }
 
     private fun checkTamper(root: AccessibilityNodeInfo) {

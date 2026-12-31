@@ -35,4 +35,27 @@ object TamperPolicy {
      */
     fun isClearTamper(screenTextLowercase: String): Boolean =
         CLEAR_TERMS.any { screenTextLowercase.contains(it) }
+
+    /** Labels/descriptions of the recents "clear all" (big X) button. */
+    val CLEAR_ALL_TERMS = listOf(
+        "clear all", "close all", "clear-all", "close-all",
+        "összes bezárása", "osszes bezarasa", "mindent bezár", "mindent bezar",
+        "összes törlése", "osszes torlese", "alkalmazások bezárása"
+    )
+
+    /**
+     * True when a launcher screen is the recents list: HyperOS shows the RAM
+     * line ("6.6GB of 12GB available") above the clear-all X. Pressing that X
+     * kills LCKDN and disconnects the VPN, so the button gets covered while
+     * locked. Android/HyperOS offers no way to remove the button itself.
+     */
+    fun isRecentsScreen(screenTextLowercase: String): Boolean {
+        if (CLEAR_ALL_TERMS.any { screenTextLowercase.contains(it) }) return true
+        val ramLine = screenTextLowercase.contains("gb") &&
+            (screenTextLowercase.contains("available") ||
+                screenTextLowercase.contains("elérhető") ||
+                screenTextLowercase.contains("elerheto") ||
+                screenTextLowercase.contains("szabad"))
+        return ramLine
+    }
 }
