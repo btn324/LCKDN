@@ -389,14 +389,14 @@ class GuardAccessibilityService : AccessibilityService() {
             // The reconnect check runs every 200ms; the heavier housekeeping
             // (policy re-assert, tile scrub) only every ~5s.
             Protection.ensureRunning(this@GuardAccessibilityService)
-            if (++watchdogTicks % 10 == 0) {
+            if (++watchdogTicks % 20 == 0) {
                 com.lckdn.app.DeviceOwner.syncAppsControl(this@GuardAccessibilityService)
                 scrubPowerTiles()
                 revertPowerSave()
                 Notifications.refreshStatusIfDue(this@GuardAccessibilityService)
                 if (SystemClock.uptimeMillis() - lastBrowserScan > 60_000) scanBrowsers()
             }
-            handler.postDelayed(this, 500L)
+            handler.postDelayed(this, 250L)
         }
     }
 
@@ -449,7 +449,7 @@ class GuardAccessibilityService : AccessibilityService() {
         // just killed, the very next tap/scroll/window change restarts it, so
         // there is no usable unfiltered window to slip through.
         val t = SystemClock.uptimeMillis()
-        if (t - lastEnsure > 250L) {
+        if (!com.lckdn.app.vpn.BlockerVpnService.running || t - lastEnsure > 250L) {
             lastEnsure = t
             Protection.ensureRunning(this)
         }
@@ -477,7 +477,22 @@ class GuardAccessibilityService : AccessibilityService() {
             if (front != null && front != rowCovered) rowCover?.hide()
         }
 
-        if (pkg !in LAUNCHERS) clearAllCover?.hide()
+        if (pkg !in LAUNCHERS) {
+            clearAllCover?.hide()
+        } else if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            val cls = event.className?.toString()?.lowercase().orEmpty()
+            if (cls.contains("recent") || cls.contains("overview") || cls.contains("task")) {
+                val dm = resources.displayMetrics
+                clearAllCover?.show(
+                    pkg,
+                    Rect(
+                        (dm.widthPixels * 0.32f).toInt(), (dm.heightPixels * 0.86f).toInt(),
+                        (dm.widthPixels * 0.68f).toInt(), dm.heightPixels
+                    ),
+                    0xFF000000.toInt()
+                )
+            }
+        }
         if (pkg == packageName) return
         if (pkg != SYSTEM_UI && isPowerSaveWindow(pkg, event)) {
             // No cooldown, no text needed: the window's own name gives it away.
