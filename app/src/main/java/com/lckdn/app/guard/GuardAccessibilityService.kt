@@ -1592,20 +1592,13 @@ class GuardAccessibilityService : AccessibilityService() {
     }
 
     private fun showBlocked(reason: String, why: String = "") {
+        // No lock/quote block screen (Botond's request 2027-01-01): black out
+        // for an instant, close the surface, and leave only a small toast
+        // naming the trigger so false positives can still be reported.
         lastAction = SystemClock.uptimeMillis()
-        censor?.flash()   // instantly black out the screen before anything else can be seen
-        try {
-            startActivity(
-                Intent(this, BlockedActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                    .putExtra(BlockedActivity.EXTRA_REASON, reason)
-                    .putExtra(BlockedActivity.EXTRA_DETAIL, why)
-            )
-        } catch (_: Exception) {
-            // The block screen could not open (background launches can be restricted), so the
-            // reason and the matched terms go into the toast instead.
-            toast(if (why.isNotEmpty()) "$reason ($why)" else reason)
-        }
+        censor?.flash()
+        performGlobalAction(GLOBAL_ACTION_BACK)
+        toast(if (why.isNotEmpty()) "$reason ($why)" else reason)
     }
 
     private fun toast(message: String) {

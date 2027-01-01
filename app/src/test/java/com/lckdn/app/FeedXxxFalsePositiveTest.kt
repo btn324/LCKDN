@@ -89,6 +89,21 @@ class FeedXxxFalsePositiveTest {
     }
 
     @Test
+    fun starSearchStaysOpenPornSearchBlocks() {
+        // 2027-01-01 report: typing "star" in Instagram flagged.
+        assertFalse(Blocklist.isExplicitText("star"))
+        assertFalse(Blocklist.isExplicitText("star wars"))
+        assertFalse(Blocklist.isExplicitFeedContent("star"))
+        assertFalse(Blocklist.isExplicitFeedContent("shooting star photography"))
+        // Porn / soft-porn searches stay impossible.
+        assertTrue(Blocklist.isExplicitText("porn"))
+        assertTrue(Blocklist.isExplicitText("soft porn"))
+        assertTrue(Blocklist.isExplicitText("softporn"))
+        assertTrue(Blocklist.isExplicitText("pornstar"))
+        assertTrue(Blocklist.isExplicitText("free porn sites"))
+    }
+
+    @Test
     fun searchesAndDomainsWithXxxStillBlock() {
         assertTrue(Blocklist.isExplicitText("xxx"))
         assertTrue(Blocklist.isAdultDomain("example.xxx"))
